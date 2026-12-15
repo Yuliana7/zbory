@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { OwnJar } from '../../types';
+import type { CollectItemKind, OwnJar } from '../../types';
+import { cleanItems, itemName, listName, mainHasOther, ownJarPart } from '../../utils/collectItems';
+import { OwnJarMainScreen } from './OwnJarMainScreen';
 import { useAppContext } from '../../context/AppContext';
 import { fmtUah } from '../../utils/friendJars';
 import { formatWhen } from '../../utils/friendsRefresh';
 import { forecast, growth } from '../../utils/friendInsights';
-import { attachJarLink, goalPct, renewOwnJarsOfficial, ownJarsStale, removeOwnJar, saveOwnJar, setOwnJarArchived, sortOwnJars } from '../../utils/ownJars';
+import { attachJarLink, goalPct, renewOwnJarsOfficial, ownJarsStale, removeOwnJar, saveOwnJar, setOwnJarArchived, setOwnJarMain, sortOwnJars, type OwnJarMain } from '../../utils/ownJars';
 import { ARCHIVE_PAGE_SIZE, matchesName } from '../../utils/archive';
 import { pageOf } from '../../utils/friendJars';
 import { Pager, SearchBox } from '../ListControls';
@@ -117,6 +119,12 @@ export function OwnJarsTab({ jars, onJarsChange }: { jars: OwnJar[]; onJarsChang
     return null;
   };
 
+  const saveMain = async (jar: OwnJar, main: OwnJarMain) => {
+    const current = jarsRef.current.find((j) => j.id === jar.id) ?? jar;
+    const next = await setOwnJarMain(current, main);
+    onJarsChange(jarsRef.current.map((j) => (j.id === jar.id ? next : j)));
+  };
+
   const remove = async (jar: OwnJar) => {
     if (!window.confirm(t('ownJars.removeConfirm', { name: jar.name || '—' }))) return;
     await removeOwnJar(jar.id);
@@ -204,6 +212,7 @@ export function OwnJarsTab({ jars, onJarsChange }: { jars: OwnJar[]; onJarsChang
               onArchive={() => setArchiving(jar)}
               onRemove={() => void remove(jar)}
               onLink={(input) => link(jar, input)}
+              onSaveMain={(main) => void saveMain(jar, main)}
             />
           ))}
         </ul>
@@ -237,6 +246,7 @@ function OwnJarItem({
   onArchive,
   onRemove,
   onLink,
+  onSaveMain,
 }: {
   jar: OwnJar;
   now: number;
@@ -246,7 +256,14 @@ function OwnJarItem({
   onRemove: () => void;
   /** adds the jar's public link; resolves to an error to show, or null */
   onLink: (input: string) => Promise<string | null>;
+  /** what the main fundraiser buys and this jar's part of it, for the puzzle card */
+  onSaveMain: (main: OwnJarMain) => void;
 }) {
+  const { t: tItems } = useTranslation('items');
+  const [editingMain, setEditingMain] = useState(false);
+  const kindName = (k: CollectItemKind) => tItems(`kinds.${k}`);
+  const mainList = cleanItems(jar.mainItems ?? []).map((i) => listName(i, kindName));
+  const part = ownJarPart(jar, jar.target);
   const [linking, setLinking] = useState<string | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -319,6 +336,46 @@ function OwnJarItem({
           )}
         </div>
       )}
+
+      <div className="mt-2.5 border-t border-gray-100 pt-2.5 text-xs leading-relaxed text-gray-500">
+        {mainList.length > 0 ? (
+          <>
+            <div>
+              {tItems('ownJar.listLabel')}{' '}
+              <span className="font-semibold text-gray-800">
+                {mainList.join(', ')}
+                {mainHasOther(jar) && ` ${tItems('ownJar.andOther')}`}
+              </span>
+            </div>
+            <div>
+              {part && (
+                <>
+                  {tItems('ownJar.mineLabel')}{' '}
+                  <span className="font-semibold text-gray-800">
+                    {itemName(part.item, kindName)}
+                    {part.item.qty > 1 && ` × ${part.item.qty}`}
+                  </span>
+                  {' · '}
+                  {fmtUah(part.cost)} ₴
+                  {part.share !== null && ` · ${part.share < 0.005 ? '<1' : Math.round(part.share * 100)}%`}
+                  {' · '}
+                </>
+              )}
+              <button onClick={() => setEditingMain(true)} className="font-semibold text-indigo-600 hover:text-indigo-800">
+                {tItems('ownJar.edit')}
+              </button>
+            </div>
+          </>
+        ) : (
+          <div>
+            <button onClick={() => setEditingMain(true)} className="font-semibold text-indigo-600 hover:text-indigo-800">
+              + {tItems('ownJar.add')}
+            </button>{' '}
+            — {tItems('ownJar.addHint')}
+          </div>
+        )}
+        {editingMain && <OwnJarMainScreen jar={jar} onSave={onSaveMain} onClose={() => setEditingMain(false)} />}
+      </div>
 
       <div className="mt-2.5 -mx-2 flex flex-wrap items-center gap-x-1 gap-y-1">
         <button onClick={onCards} className={`${action} text-white bg-indigo-600 hover:bg-indigo-700 px-3`}>

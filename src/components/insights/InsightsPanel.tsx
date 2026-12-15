@@ -7,6 +7,7 @@ import { CampaignCharts } from './CampaignCharts';
 import { CumulativeChart } from './CumulativeChart';
 import { FriendsChart } from './FriendsChart';
 import { RafflesCard } from './RafflesCard';
+import { ItemsCard } from './ItemsCard';
 import { TotalRaisedCard } from './TotalRaisedCard';
 
 interface InsightsPanelProps {
@@ -55,6 +56,7 @@ export function InsightsPanel({ insights, aggregates, commentInsights, campaignD
 
         {friends && <FriendsChart friends={friends} totalAmount={aggregates.totalAmount} renew={renew} />}
 
+        {friends && !campaignDatasets && <ItemsCard />}
         {friends && !campaignDatasets && <RafflesCard />}
 
         {/* Comparing jars by campaign day has no place on the calendar of the day-by-day page,

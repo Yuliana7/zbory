@@ -112,6 +112,33 @@ export interface OwnJar extends FriendJar {
   statementAddedAt?: number;
   /** with no goal set: whether the user said it reached its goal (unset = not said) */
   goalReached?: boolean;
+  /** what the main fundraiser buys, as the user listed it, for the puzzle card */
+  mainItems?: CollectItem[];
+  /** the line of `mainItems` this jar helps pay for: the puzzle is cut from it (it needs a price) */
+  mainItemId?: string;
+  /** the list ends with «та інше»: the user didn't list everything */
+  mainOther?: boolean;
+  /** the main fundraiser's goal as the user gave it (prefilled from its public link), for the card's figures */
+  mainGoal?: number;
+}
+
+/** What a fundraiser buys, from the app's small library of drawings (utils/collectItems.ts). */
+export type CollectItemKind = 'pickup' | 'tyres' | 'drone' | 'ugv' | 'medevac' | 'repair' | 'medical' | 'laptop' | 'tablet' | 'generic';
+
+/** How a «Що збираємо» card lays out its boxes: a 2×2 grid, or the first one big with the rest below it. */
+export type ItemsLayout = 'grid' | 'hero';
+
+/** One line of «Що збираємо»: a drawing, a name and how many. Without a price, the goal left after the
+ * priced lines is shared equally by every unpriced unit. */
+export interface CollectItem {
+  id: string;
+  /** the drawing: only a picture, the label says what it is */
+  kind: CollectItemKind;
+  /** what the card calls it («Аптечки IFAK для штурмової групи»); unset = the drawing's own name */
+  label?: string;
+  qty: number;
+  /** what one unit costs, UAH */
+  price?: number;
 }
 
 export type RaffleKind = 'donors' | 'jars' | 'biggest';
@@ -217,6 +244,10 @@ export interface CardState {
   elementScales?: Record<string, number>;
   /** which raffle a raffle card shows, when the project has several of a kind */
   raffleId?: string;
+  /** «Що збираємо»: the item lines this card draws (at most three; the rest go in «Інше»). Unset = the three that cost most */
+  itemIds?: string[];
+  /** «Що збираємо»: how the boxes are laid out. Unset = big first box when it is a vehicle, else the grid */
+  itemsLayout?: ItemsLayout;
   showRefunds: boolean;
   dateFrom: string;
   dateTo: string;
@@ -252,6 +283,8 @@ export type TemplateType =
   | 'raffle-donors'
   | 'raffle-jars'
   | 'raffle-biggest'
+  | 'items-progress'
+  | 'items-puzzle'
   | 'funds-flow'
   | 'final-report'
   | 'concrete-ask'
@@ -338,6 +371,8 @@ export interface AppState {
   friends?: FriendJar[];
   /** the project's raffles */
   raffles?: Raffle[];
+  /** what the project buys («Що збираємо») */
+  items?: CollectItem[];
   /** set when the data came from the Monobank API — lets the campaign be refreshed from the same jar */
   monobankJar?: MonobankJarRef;
   /** when the jar's statement was last read from Monobank (ms) */
@@ -346,6 +381,8 @@ export interface AppState {
   friendsEdit?: { returnTo: 'insights' };
   /** the raffles screen is open from analytics; done/back returns there */
   rafflesEdit?: boolean;
+  /** the «Що збираємо» screen is open from analytics; done/back returns there */
+  itemsEdit?: boolean;
   /** set while cards are made for one of the user's friendly jars: there is no statement, only this
    * jar's numbers, so steps 2 and 3 are replaced by the jar list and only jar-friendly templates show */
   ownJar?: OwnJar;

@@ -119,6 +119,31 @@
     "randomLabel": "Переможця оберемо випадково",
     "soloLabel": "Поки що лідер один. Хто більше?"
   },
+  "items-progress": {
+    "title": "На що ми збираємо",
+    "collectedLabel": "Вже зібрано",
+    "ofLabel": "з",
+    "doneLabel": "готово",
+    "otherLabel": "Інше",
+    "leftLabel": "Лишилось",
+    "donationsWord": "донатів по",
+    "reachedLabel": "Усе зібрано, дякуємо! 💙💛",
+    "andMoreLabel": "і ще"
+  },
+  "items-puzzle": {
+    "title": "Моя дружня банка",
+    "collectedLabel": "Моя частина",
+    "ofLabel": "з",
+    "listLabel": "Великий збір на:",
+    "andOtherLabel": "та інше",
+    "pieceOfLabel": "Частина збору на",
+    "totalLabel": "Увесь збір:",
+    "raisedWord": "зібрано",
+    "myGoalLabel": "Моя ціль:",
+    "shareLabel": "вартості",
+    "leftLabel": "Лишилось",
+    "reachedLabel": "Мою частину зібрано, дякую! 💙💛"
+  },
   "donation-stats": {
     "title": "Який донат типовий",
     "heroLabel": "Типовий донат (медіана)",

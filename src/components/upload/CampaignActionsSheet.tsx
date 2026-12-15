@@ -1,11 +1,11 @@
 import { useEffect, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CampaignMeta } from '../../utils/campaignStore';
-import { CheckCircleIcon, DownloadIcon, EditIcon, GiftIcon, GlobeIcon, PlusIcon, TrashIcon, UsersIcon, ArchiveIcon } from '../../icons';
+import { CheckCircleIcon, DownloadIcon, EditIcon, GiftIcon, GlobeIcon, PlusIcon, TrashIcon, TruckIcon, UsersIcon, ArchiveIcon } from '../../icons';
 import type { IconProps } from '../../icons/types';
 
 /** What "Редагувати" can do to a saved project; each one opens a full-screen flow. */
-export type CampaignAction = 'monobank' | 'csv' | 'edit' | 'goal' | 'friends' | 'raffles' | 'rename' | 'download' | 'close';
+export type CampaignAction = 'monobank' | 'csv' | 'edit' | 'goal' | 'friends' | 'raffles' | 'items' | 'rename' | 'download' | 'close';
 
 interface CampaignActionsSheetProps {
   campaign: CampaignMeta;
@@ -37,6 +37,7 @@ export function CampaignActionsSheet({ campaign, onAction, onDelete, onClose }: 
     { action: 'goal', label: t('actions.goal'), Icon: CheckCircleIcon },
     { action: 'friends', label: t('actions.friends'), Icon: UsersIcon },
     { action: 'raffles', label: t('actions.raffles'), Icon: GiftIcon },
+    { action: 'items', label: t('actions.items'), Icon: TruckIcon },
     { action: 'rename', label: t('actions.rename'), Icon: EditIcon },
     { action: 'download', label: t('actions.download'), Icon: DownloadIcon },
     { action: 'close', label: t('actions.close'), Icon: ArchiveIcon },

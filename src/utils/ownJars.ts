@@ -4,7 +4,8 @@
 // jar is: by link, through the public jar read (total, goal, status, no donations), with the app
 // keeping its own history. Each one also follows the main jar it feeds, so cards can name it.
 
-import type { Aggregates, CampaignDataset, FriendSnapshot, MainJarInfo, OwnJar, RawDonation } from '../types';
+import { cleanItems } from './collectItems';
+import type { Aggregates, CampaignDataset, CollectItem, FriendSnapshot, MainJarInfo, OwnJar, RawDonation } from '../types';
 import type { MonoJar } from './monobankApi';
 import { normalizeDonations } from './csvParser';
 import { dayKey } from './dailyBreakdown';
@@ -47,6 +48,30 @@ export async function renameOwnJar(jar: OwnJar, name: string, now: number = Date
 export async function setOwnJarGoalReached(jar: OwnJar, goalReached: boolean | undefined, now: number = Date.now()): Promise<OwnJar> {
   const { goalReached: _was, ...rest } = jar;
   const next: OwnJar = { ...rest, ...(goalReached === undefined ? null : { goalReached }), updatedAt: now };
+  await saveOwnJar(next);
+  return next;
+}
+
+/** What the main fundraiser buys (the user's list), the line this jar pays for, and the main goal. */
+export interface OwnJarMain {
+  mainItems: CollectItem[];
+  mainItemId?: string;
+  mainOther: boolean;
+  mainGoal?: number;
+}
+
+/** Saves what the main fundraiser buys; an empty list takes it all away. */
+export async function setOwnJarMain(jar: OwnJar, main: OwnJarMain, now: number = Date.now()): Promise<OwnJar> {
+  const { mainItems: _items, mainItemId: _id, mainOther: _other, mainGoal: _goal, ...rest } = jar;
+  const items = cleanItems(main.mainItems);
+  const next: OwnJar = {
+    ...rest,
+    ...(items.length ? { mainItems: items } : null),
+    ...(items.some((i) => i.id === main.mainItemId) ? { mainItemId: main.mainItemId } : null),
+    ...(main.mainOther ? { mainOther: true } : null),
+    ...(main.mainGoal && main.mainGoal > 0 ? { mainGoal: Math.round(main.mainGoal) } : null),
+    updatedAt: now,
+  };
   await saveOwnJar(next);
   return next;
 }

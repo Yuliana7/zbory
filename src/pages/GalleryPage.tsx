@@ -1,7 +1,10 @@
 import { useRef, useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../context/AppContext';
-import type { Aggregates, CommentInsights, TemplateType, CampaignDataset, FriendJar, Donation, OwnJar, Raffle, YearRecap } from '../types';
+import type { Aggregates, CommentInsights, TemplateType, CampaignDataset, FriendJar, Donation, OwnJar, Raffle, YearRecap, CollectItem } from '../types';
+import { ItemsProgressCard } from '../components/templates/ItemsProgressCard';
+import { ItemsPuzzleCard } from '../components/templates/ItemsPuzzleCard';
+import { itemsAvailable, ownJarPart } from '../utils/collectItems';
 import { ProgressCard } from '../components/templates/ProgressCard';
 import { DailyActivityCard } from '../components/templates/DailyActivityCard';
 import { ThankYouCard } from '../components/templates/ThankYouCard';
@@ -81,7 +84,9 @@ export function GalleryPage() {
   const visibleIds = (ids: TemplateType[]) =>
     ids.filter((id) => {
       if (!offeredFor(id, mode)) return false;
+      if (id === 'items-puzzle') return !!app.ownJar && ownJarPart(app.ownJar) !== null;
       if (app.ownJar) return true;
+      if (id === 'items-progress') return !isMulti && itemsAvailable(app.items, app.goal);
       if (id === 'emoji-cloud') return hasEmojis;
       if (id === 'comments') return previewComments.length > 0;
       if (id === 'report' || id === 'campaigns-chart') return isMulti;
@@ -184,6 +189,7 @@ export function GalleryPage() {
                             goal={app.goal}
                             friends={app.friends}
                             raffles={app.raffles}
+                            items={app.items}
                             donations={app.donations ?? []}
                             commentInsights={app.commentInsights}
                             previewComments={previewComments}
@@ -248,6 +254,7 @@ interface TemplatePreviewProps {
   goal?: number;
   friends?: FriendJar[];
   raffles?: Raffle[];
+  items?: CollectItem[];
   donations: Donation[];
   commentInsights: CommentInsights | null;
   previewComments: SelectedComment[];
@@ -256,7 +263,7 @@ interface TemplatePreviewProps {
   yearRecap?: YearRecap;
 }
 
-function TemplatePreview({ id, aggregates, goal, friends, raffles, donations, commentInsights, previewComments, campaignDatasets, ownJar, yearRecap }: TemplatePreviewProps) {
+function TemplatePreview({ id, aggregates, goal, friends, raffles, items, donations, commentInsights, previewComments, campaignDatasets, ownJar, yearRecap }: TemplatePreviewProps) {
   const { t: tCamp } = useTranslation('campaigns');
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
@@ -317,6 +324,8 @@ function TemplatePreview({ id, aggregates, goal, friends, raffles, donations, co
           {id === 'speed' && <SpeedCard aggregates={aggregates} format="post" />}
           {id === 'donation-stats' && <DonationStatsCard aggregates={aggregates} format="post" />}
           {raffleKindOf(id) && <RaffleCard aggregates={aggregates} kind={raffleKindOf(id)!} raffle={raffleForCard(raffles, raffleKindOf(id)!, undefined)} donations={donations} friends={friends} format="post" />}
+          {id === 'items-progress' && <ItemsProgressCard aggregates={aggregates} goal={goal} items={items} format="post" />}
+          {id === 'items-puzzle' && ownJar && <ItemsPuzzleCard jar={ownJar} goal={goal} format="post" />}
           {id === 'funds-flow' && <FundsFlowCard aggregates={aggregates} format="post" />}
           {id === 'report' && previewReport && <ReportCard report={previewReport} periodLabel={tCamp('report.labelAll')} format="post" />}
           {id === 'campaigns-chart' && crossItems && <CampaignsChartCard items={crossItems} format="post" />}
