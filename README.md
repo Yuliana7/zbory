@@ -20,6 +20,7 @@ Monobank jars give you a CSV statement (or an API) and not much else. Zbory take
 
 - **See what's happening** — totals, pace, best day, who donates repeatedly and who carries the jar, when your audience is online, and how your helpers' own jars are doing.
 - **Keep people in the race** — it tracks your helpers' jars and raffles: how many people qualify for a prize, which jars are in the running, and the biggest donation so far.
+- **Show what the money buys** — say what you're collecting for (a pick-up, winter tyres, drones, an НРК, an evacuation vehicle, repairs, medical kit) and how many; the «На що збираємо» cards draw them as line art that fills with colour as money comes in. A friendly jar becomes one piece of a puzzle cut from the main fundraiser's item.
 - **Make the graphic in a minute, on a phone** — pick a template, drop in your own photo, remove what you don't need, download a PNG sized for Stories or a post.
 
 It is built for Ukrainian volunteers, mostly working from a phone, so the whole flow is touch-first and the UI is in Ukrainian.
@@ -101,7 +102,7 @@ Adding jars from the Monobank API has its own [step-by-step guide](#importing-fr
 - **Refund detection** — Monobank doesn't list refunds in the statement; the app infers them from balance vs. donations vs. withdrawals.
 
 ### Templates & editing
-- **Templates** in groups: progress, activity, people, friendly jars, raffles and reports; closed fundraisers get **Підсумок** (how it was raised, the numbers, our donors) and a year gets **Мій рік**.
+- **Templates** in groups: progress, what we're collecting for, activity, people, friendly jars, raffles and reports; closed fundraisers get **Підсумок** (how it was raised, the numbers, our donors) and a year gets **Мій рік**.
 - **Three formats:** 1080×1080 post, 1080×1350 (4:5) post, 1080×1920 Story.
 - **Every element is yours to change** — in the full-screen **Редагувати елементи** view, tap an element to resize its text (50–200%) or remove it, with one undo for both. Any label or text can be edited too.
 - **Your own background** with a full-screen, gesture-isolated editor: drag, pinch-to-zoom, two-finger rotate, brightness and opacity. The page doesn't scroll or move the photo by accident while you edit. Large phone photos are scaled down to 3000 px on upload (about 1:1 at maximum zoom), which keeps exports and saved projects light.

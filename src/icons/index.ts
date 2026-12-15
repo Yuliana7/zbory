@@ -18,6 +18,7 @@ export * from './RefreshIcon';
 export * from './SaveIcon';
 export * from './SpinnerIcon';
 export * from './TrashIcon';
+export * from './TruckIcon';
 export * from './UploadIcon';
 export * from './UsersIcon';
 export * from './WarningIcon';

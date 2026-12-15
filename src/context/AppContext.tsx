@@ -29,6 +29,7 @@ import type {
   LoadedCampaign,
   LastMerge,
   Raffle,
+  CollectItem,
   InsightsView,
 } from '../types';
 import { parseCSV, normalizeDonations } from '../utils/csvParser';
@@ -53,6 +54,7 @@ interface ProjectSource {
   style?: SharedStyle;
   friends?: FriendJar[];
   raffles?: Raffle[];
+  items?: CollectItem[];
   monobankJar?: MonobankJarRef;
   monobankSyncedAt?: number;
 }
@@ -118,7 +120,7 @@ const INITIAL_STATE: FullState = {
 // ─── Actions ──────────────────────────────────────────────────────────────────
 
 export type AppAction =
-  | { type: 'FILE_PARSED'; payload: { rawData: RawDonation[]; donations: Donation[]; withdrawals: Withdrawal[]; currentBalance: number; originalFileName?: string; goal?: number; activeCampaignId?: string; activeCampaignName?: string; campaignDatasets?: CampaignDataset[]; style?: SharedStyle; friends?: FriendJar[]; raffles?: Raffle[]; monobankJar?: MonobankJarRef; monobankSyncedAt?: number } }
+  | { type: 'FILE_PARSED'; payload: { rawData: RawDonation[]; donations: Donation[]; withdrawals: Withdrawal[]; currentBalance: number; originalFileName?: string; goal?: number; activeCampaignId?: string; activeCampaignName?: string; campaignDatasets?: CampaignDataset[]; style?: SharedStyle; friends?: FriendJar[]; raffles?: Raffle[]; items?: CollectItem[]; monobankJar?: MonobankJarRef; monobankSyncedAt?: number } }
   | { type: 'FRIENDS_UPDATED'; payload: FriendJar[] }
   | { type: 'SECTION_CHANGED'; payload: 'active' | 'archive' }
   | { type: 'ARCHIVE_VIEW'; payload: ArchiveView | null }
@@ -130,6 +132,9 @@ export type AppAction =
   | { type: 'RAFFLES_UPDATED'; payload: Raffle[] }
   | { type: 'RAFFLES_EDIT_OPENED' }
   | { type: 'RAFFLES_EDIT_DONE' }
+  | { type: 'ITEMS_UPDATED'; payload: CollectItem[] }
+  | { type: 'ITEMS_EDIT_OPENED' }
+  | { type: 'ITEMS_EDIT_DONE' }
   | { type: 'MERGE_REPORTED'; payload: LastMerge | undefined }
   | { type: 'RENEW_REQUESTED'; payload: boolean }
   | { type: 'INSIGHTS_VIEW'; payload: InsightsView }
@@ -185,6 +190,7 @@ function appReducer(state: FullState, action: AppAction): FullState {
           stackStyle: action.payload.style ?? null,
           friends: action.payload.friends,
           raffles: action.payload.raffles,
+          items: action.payload.items,
           monobankJar: action.payload.monobankJar,
           monobankSyncedAt: action.payload.monobankSyncedAt,
         },
@@ -204,6 +210,15 @@ function appReducer(state: FullState, action: AppAction): FullState {
 
     case 'RAFFLES_EDIT_DONE':
       return { ...state, app: { ...state.app, rafflesEdit: false, step: 'insights' } };
+
+    case 'ITEMS_UPDATED':
+      return { ...state, app: { ...state.app, items: action.payload } };
+
+    case 'ITEMS_EDIT_OPENED':
+      return { ...state, app: { ...state.app, itemsEdit: true, step: 'upload' } };
+
+    case 'ITEMS_EDIT_DONE':
+      return { ...state, app: { ...state.app, itemsEdit: false, step: 'insights' } };
 
     case 'MERGE_REPORTED':
       return { ...state, app: { ...state.app, lastMerge: action.payload } };
@@ -354,6 +369,7 @@ interface AppContextValue {
   handleUndoMerge: () => Promise<void>;
   handleFriendsChange: (friends: FriendJar[]) => Promise<void>;
   handleRafflesChange: (raffles: Raffle[]) => Promise<void>;
+  handleItemsChange: (items: CollectItem[]) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -404,6 +420,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           style: src.style,
           friends: src.friends,
           raffles: src.raffles,
+          items: src.items,
           monobankJar: src.monobankJar,
           monobankSyncedAt: src.monobankSyncedAt,
         });
@@ -428,6 +445,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           style: src.style,
           friends: src.friends,
           raffles: src.raffles,
+          items: src.items,
           monobankJar: src.monobankJar,
           monobankSyncedAt: src.monobankSyncedAt,
         },
@@ -450,6 +468,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       style: app.stackStyle ?? undefined,
       friends: app.friends,
       raffles: app.raffles,
+      items: app.items,
       monobankJar: app.monobankJar,
       monobankSyncedAt: app.monobankSyncedAt,
     };
@@ -592,7 +611,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const [meta, data] = await Promise.all([getCampaignMeta(id), loadCampaignData(id)]);
       if (!meta || !data) throw new Error();
-      const { rawData, style, friends, raffles, monobankJar } = data;
+      const { rawData, style, friends, raffles, items, monobankJar } = data;
       const { donations, withdrawals, currentBalance } = normalizeDonations(rawData);
       if (donations.length === 0) throw new Error();
       dispatch({
@@ -609,6 +628,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           style: style ?? undefined,
           friends,
           raffles,
+          items,
           monobankJar: monobankJar ?? undefined,
           monobankSyncedAt: meta.monobankSyncedAt,
         },
@@ -759,9 +779,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [t]);
 
+  const handleItemsChange = useCallback(async (items: CollectItem[]) => {
+    dispatch({ type: 'ITEMS_UPDATED', payload: items });
+    const { app } = stateRef.current;
+    if (!app.activeCampaignId || !app.activeCampaignName || !app.rawData) return;
+    try {
+      await saveCampaign({
+        id: app.activeCampaignId,
+        name: app.activeCampaignName,
+        rawData: app.rawData,
+        fileName: app.originalFileName,
+        goal: app.goal,
+        style: app.stackStyle ?? undefined,
+        friends: app.friends,
+        raffles: app.raffles,
+        items,
+        monobankJar: app.monobankJar,
+      });
+    } catch {
+      dispatch({ type: 'SET_ERROR', payload: t('errors.campaignSaveError') });
+    }
+  }, [t]);
+
   return (
     <AppContext.Provider
-      value={{ state, dispatch, handleFileSelect, handleManualDataProceed, handleTemplateSelect, handleTemplatesSelect, handleReset, handleRestoreSession, handleLoadCampaign, handleLoadCampaigns, handleSaveCampaign, handleMergeFile, handleMergeRows, handleMonobankProject, handleUndoMerge, handleFriendsChange, handleRafflesChange }}
+      value={{ state, dispatch, handleFileSelect, handleManualDataProceed, handleTemplateSelect, handleTemplatesSelect, handleReset, handleRestoreSession, handleLoadCampaign, handleLoadCampaigns, handleSaveCampaign, handleMergeFile, handleMergeRows, handleMonobankProject, handleUndoMerge, handleFriendsChange, handleRafflesChange, handleItemsChange }}
     >
       {children}
     </AppContext.Provider>

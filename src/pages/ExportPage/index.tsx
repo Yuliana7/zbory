@@ -39,7 +39,9 @@ import { BackgroundPanel } from './panels/BackgroundPanel';
 import { ThemesPanel } from './panels/ThemesPanel';
 import { FriendsPanel } from './panels/FriendsPanel';
 import { RafflePanel } from './panels/RafflePanel';
+import { ItemsPanel } from './panels/ItemsPanel';
 import { hasRaffle, raffleKindOf } from '../../utils/raffles';
+import { itemsAvailable, ownJarPart } from '../../utils/collectItems';
 import { BackgroundEditorOverlay } from './panels/BackgroundEditorOverlay';
 import { FontScalePanel } from './panels/FontScalePanel';
 import { DateRangePanel } from './panels/DateRangePanel';
@@ -268,7 +270,9 @@ function ExportPageInner() {
   const addableGroups = useMemo(() => {
     const available = (id: TemplateType) => {
       if (!offeredFor(id, mode)) return false;
+      if (id === 'items-puzzle') return !!app.ownJar && ownJarPart(app.ownJar) !== null;
       if (app.ownJar) return true;
+      if (id === 'items-progress') return crossItems == null && itemsAvailable(app.items, app.goal);
       if (id === 'emoji-cloud') return (commentInsights?.topEmojis.length ?? 0) > 0;
       if (id === 'comments') return personalComments.length > 0;
       if (id === 'report' || id === 'campaigns-chart') return crossItems != null;
@@ -281,7 +285,7 @@ function ExportPageInner() {
     return groupsFor(mode).map((g) => ({ ...g, ids: g.ids.filter(available) })).filter(
       (g) => g.ids.length > 0,
     );
-  }, [commentInsights, personalComments, crossItems, hasFriends, hasClosedFriends, app.raffles, app.ownJar, mode]);
+  }, [commentInsights, personalComments, crossItems, hasFriends, hasClosedFriends, app.raffles, app.items, app.goal, app.ownJar, mode]);
 
   // Ceil, not round: previewClipRef clips the scaled-down card at exactly
   // these pixel dimensions. Rounding down even by a fraction of a pixel made
@@ -295,7 +299,7 @@ function ExportPageInner() {
   // a friendly jar has one total and no donations to pick a period from
   const supportsDateRange = TEMPLATE_SUPPORTS_DATE_RANGE[templateId] && !app.ownJar;
   const requiresGoal = TEMPLATE_REQUIRES_GOAL[templateId];
-  const showGoal = requiresGoal || templateId === 'progress' || templateId === 'final-report' || templateId === 'friendly-jar' || templateId === 'archive-journey';
+  const showGoal = requiresGoal || templateId === 'progress' || templateId === 'final-report' || templateId === 'friendly-jar' || templateId === 'archive-journey' || templateId === 'items-progress' || templateId === 'items-puzzle';
 
   const removableElements = TEMPLATE_REMOVABLE_ELEMENTS[templateId];
   const cardRaffleKind = raffleKindOf(templateId);
@@ -317,6 +321,7 @@ function ExportPageInner() {
       goal={goalValue}
       friends={app.friends}
       raffles={app.raffles}
+      items={app.items}
       donations={donations}
       commentInsights={commentInsights}
       crossItems={crossItems}
@@ -597,6 +602,18 @@ function ExportPageInner() {
               raffles={cardRaffles}
               selectedId={card.raffleId}
               onSelect={(raffleId) => updateCard({ raffleId })}
+            />
+          )}
+
+          {templateId === 'items-progress' && (app.items?.length ?? 0) > 0 && (
+            <ItemsPanel
+              open={openSections.has('items')}
+              onToggle={() => toggleSection('items')}
+              items={app.items ?? []}
+              goal={goalValue}
+              itemIds={card.itemIds}
+              layout={card.itemsLayout}
+              onChange={updateCard}
             />
           )}
 

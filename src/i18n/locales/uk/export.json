@@ -98,7 +98,12 @@
     "numbersGrid": "Сітка цифр",
     "yearStats": "Ряд цифр року",
     "yearMonths": "Місяці року",
-    "yearHighlights": "Найбільший збір і цілі"
+    "yearHighlights": "Найбільший збір і цілі",
+    "itemsArt": "Малюнок",
+    "itemsCaptions": "Підписи предметів",
+    "itemsAsk": "Скільки лишилось",
+    "puzzlePiece": "Моя деталь",
+    "puzzleList": "Перелік основного збору"
   },
   "requiredField": "Обов'язкове поле",
   "dateRange": {
@@ -183,7 +188,9 @@
     "archive-journey": "Як ми збирали",
     "archive-numbers": "Збір у цифрах",
     "archive-supporters": "Наші донатори",
-    "archive-year": "Мій рік"
+    "archive-year": "Мій рік",
+    "items-progress": "На що збираємо",
+    "items-puzzle": "Моя деталь пазлу"
   },
   "refundsPanel": {
     "title": "Виявлено можливі повернення",
@@ -426,6 +433,32 @@
       "biggestLabel": "Мітка найбільшого збору",
       "goalsLabel": "Мітка досягнутих цілей",
       "thanks": "Слова подяки"
+    },
+    "items-progress": {
+      "title": "Назва",
+      "collectedLabel": "Мітка «Вже зібрано»",
+      "ofLabel": "Слово «з»",
+      "doneLabel": "Слово «готово»",
+      "otherLabel": "Мітка «Інше»",
+      "leftLabel": "Мітка «Лишилось»",
+      "donationsWord": "Слова «донатів по»",
+      "reachedLabel": "Коли все зібрано",
+      "andMoreLabel": "Слова «і ще» в «Інше»"
+    },
+    "items-puzzle": {
+      "title": "Назва",
+      "collectedLabel": "Мітка «Моя частина»",
+      "ofLabel": "Слово «з»",
+      "listLabel": "Мітка «Великий збір на:»",
+      "andOtherLabel": "Слова «та інше»",
+      "pieceOfLabel": "Слова «Частина збору на»",
+      "totalLabel": "Мітка «Увесь збір:»",
+      "raisedWord": "Слово «зібрано»",
+      "myGoalLabel": "Мітка «Моя ціль:»",
+      "shareLabel": "Слово «вартості»",
+      "leftLabel": "Мітка «Лишилось»",
+      "reachedLabel": "Коли частину зібрано",
+      "linkUrl": "Посилання на банку"
     }
   },
   "friends": {
@@ -548,5 +581,15 @@
   },
   "raffle": {
     "label": "Розіграш"
+  },
+  "items": {
+    "label": "Предмети на картці",
+    "badge": "{{shown}} з {{total}}",
+    "layoutLabel": "Розташування",
+    "layoutGrid": "Сітка",
+    "layoutHero": "Головний великий",
+    "pickLabel": "Що намалювати",
+    "pickHint": "До 3 предметів, кожен у своєму блоці. Решта піде в «Інше» списком. Спершу обрано 3 найдорожчі.",
+    "restLabel": "В «Інше»: {{list}}"
   }
 }

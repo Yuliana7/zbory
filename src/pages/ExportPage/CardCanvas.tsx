@@ -1,6 +1,8 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TemplateType, Aggregates, CommentInsights, CardState, SharedStyle, FriendJar, Donation, OwnJar, Raffle, YearRecap } from '../../types';
+import type { TemplateType, Aggregates, CommentInsights, CardState, SharedStyle, FriendJar, Donation, OwnJar, Raffle, YearRecap, CollectItem, ItemsLayout } from '../../types';
+import { ItemsProgressCard } from '../../components/templates/ItemsProgressCard';
+import { ItemsPuzzleCard } from '../../components/templates/ItemsPuzzleCard';
 import { FriendlyJarCard } from '../../components/templates/FriendlyJarCard';
 import { ownJarLink } from '../../utils/ownJars';
 import { CardFontContext, DEFAULT_FONT_ID, fontStack } from '../../utils/cardFonts';
@@ -43,6 +45,8 @@ interface CardCanvasProps {
   goal?: number;
   friends?: FriendJar[];
   raffles?: Raffle[];
+  /** what the project buys («Що збираємо») */
+  items?: CollectItem[];
   /** every donation of the project, whatever dates the card shows */
   donations?: Donation[];
   commentInsights: CommentInsights | null;
@@ -59,7 +63,7 @@ interface CardCanvasProps {
   yearRecap?: YearRecap;
 }
 
-export function CardCanvas({ card, style, aggregates, goal, friends, raffles, donations, commentInsights, crossItems, selectedComments, safeZonePad, templateRef, exRef, activeCampaignName, ownJar, yearRecap }: CardCanvasProps) {
+export function CardCanvas({ card, style, aggregates, goal, friends, raffles, items, donations, commentInsights, crossItems, selectedComments, safeZonePad, templateRef, exRef, activeCampaignName, ownJar, yearRecap }: CardCanvasProps) {
   const dims = FORMAT_DIMS[card.format];
   // Image is rendered as a separate overlay (with filter/transform controls),
   // so the template itself gets 'transparent' when an image is active.
@@ -111,6 +115,9 @@ export function CardCanvas({ card, style, aggregates, goal, friends, raffles, do
           allFriends={friends}
           raffles={raffles}
           raffleId={card.raffleId}
+          itemIds={card.itemIds}
+          itemsLayout={card.itemsLayout}
+          items={items}
           donations={donations}
           format={card.format}
           palette={style.palette}
@@ -144,6 +151,9 @@ interface RendererProps {
   allFriends?: FriendJar[];
   raffles?: Raffle[];
   raffleId?: string;
+  itemIds?: string[];
+  itemsLayout?: ItemsLayout;
+  items?: CollectItem[];
   donations?: Donation[];
   format: Format;
   palette: SharedStyle['palette'];
@@ -175,6 +185,9 @@ function TemplateRenderer({
   allFriends,
   raffles,
   raffleId,
+  itemIds,
+  itemsLayout,
+  items,
   donations,
   format,
   palette,
@@ -239,6 +252,8 @@ function TemplateRenderer({
     case 'raffle-donors': return <RaffleCard {...shared} kind="donors" raffle={raffleForCard(raffles, 'donors', raffleId)} donations={donations} />;
     case 'raffle-jars': return <RaffleCard {...shared} kind="jars" raffle={raffleForCard(raffles, 'jars', raffleId)} friends={allFriends} />;
     case 'raffle-biggest': return <RaffleCard {...shared} kind="biggest" raffle={raffleForCard(raffles, 'biggest', raffleId)} donations={donations} />;
+    case 'items-progress': return <ItemsProgressCard {...shared} goal={goal} items={items} itemIds={itemIds} layout={itemsLayout} />;
+    case 'items-puzzle': return ownJar ? <ItemsPuzzleCard {...shared} jar={ownJar} goal={goal} /> : null;
     case 'funds-flow': return <FundsFlowCard {...shared} showRefunds={showRefunds} />;
     case 'final-report': return <FinalReportCard {...shared} />;
     case 'concrete-ask': return <ConcreteAskCard {...shared} goal={goal} />;

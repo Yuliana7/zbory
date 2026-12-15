@@ -153,6 +153,32 @@ export const TEMPLATE_TEXT_FIELDS: Record<TemplateType, TextFieldDef[]> = {
   'raffle-donors': [{ key: 'title' }, { key: 'prizeLabel' }, { key: 'heroLabel' }],
   'raffle-jars': [{ key: 'title' }, { key: 'prizeLabel' }, { key: 'heroLabel' }],
   'raffle-biggest': [{ key: 'title' }, { key: 'prizeLabel' }, { key: 'heroLabel' }, { key: 'tiedLabel' }, { key: 'randomLabel' }, { key: 'soloLabel' }],
+  'items-progress': [
+    { key: 'title' },
+    { key: 'collectedLabel' },
+    { key: 'ofLabel' },
+    { key: 'doneLabel' },
+    { key: 'otherLabel' },
+    { key: 'andMoreLabel' },
+    { key: 'leftLabel' },
+    { key: 'donationsWord' },
+    { key: 'reachedLabel' },
+  ],
+  'items-puzzle': [
+    { key: 'title' },
+    { key: 'collectedLabel' },
+    { key: 'ofLabel' },
+    { key: 'listLabel' },
+    { key: 'andOtherLabel' },
+    { key: 'pieceOfLabel' },
+    { key: 'totalLabel' },
+    { key: 'raisedWord' },
+    { key: 'myGoalLabel' },
+    { key: 'shareLabel' },
+    { key: 'leftLabel' },
+    { key: 'reachedLabel' },
+    { key: 'linkUrl' },
+  ],
   'friends-leaderboard': [
     { key: 'title' },
     { key: 'targetLabel' },
@@ -242,6 +268,8 @@ export const TEMPLATE_SUPPORTS_DATE_RANGE: Record<TemplateType, boolean> = {
   'raffle-donors': false, // a raffle has its own period
   'raffle-jars': false,
   'raffle-biggest': false,
+  'items-progress': false, // what is bought is paid for by the whole fundraiser
+  'items-puzzle': false, // a jar's total has no dates
   'friends-leaderboard': false, // helper totals cover the whole campaign
   'friends-closed': false,
   'friends-stats': false,
@@ -274,6 +302,8 @@ export const TEMPLATE_REQUIRES_GOAL: Record<TemplateType, boolean> = {
   'raffle-donors': false,
   'raffle-jars': false,
   'raffle-biggest': false,
+  'items-progress': false, // the items' prices can stand in for a goal
+  'items-puzzle': false,
   'friends-leaderboard': false,
   'friends-closed': false,
   'friends-stats': false,
@@ -308,6 +338,8 @@ export const TEMPLATE_DEFAULT_FORMAT: Record<TemplateType, 'post' | 'story'> = {
   'raffle-donors': 'story',
   'raffle-jars': 'story',
   'raffle-biggest': 'story',
+  'items-progress': 'story',
+  'items-puzzle': 'story',
   'friends-leaderboard': 'story',
   'friends-closed': 'story',
   'friends-stats': 'story',
@@ -469,6 +501,8 @@ export const TEMPLATE_REMOVABLE_ELEMENTS: Record<TemplateType, RemovableElement[
   'raffle-donors': [HEADER, el('prize', 'layout.rafflePrize'), el('hero', 'layout.hero'), el('condition', 'layout.raffleCondition'), UA_FLAG, GLOW],
   'raffle-jars': [HEADER, el('prize', 'layout.rafflePrize'), el('hero', 'layout.hero'), el('condition', 'layout.raffleCondition'), UA_FLAG, GLOW],
   'raffle-biggest': [HEADER, el('prize', 'layout.rafflePrize'), el('hero', 'layout.hero'), el('competition', 'layout.raffleCompetition'), el('condition', 'layout.raffleCondition'), UA_FLAG, GLOW],
+  'items-progress': [HEADER, el('hero', 'layout.hero'), el('art', 'layout.itemsArt'), el('captions', 'layout.itemsCaptions'), el('ask', 'layout.itemsAsk'), UA_FLAG, GLOW],
+  'items-puzzle': [HEADER, el('hero', 'layout.hero'), el('list', 'layout.puzzleList'), el('art', 'layout.itemsArt'), el('piece', 'layout.puzzlePiece'), el('linkBox', 'layout.linkBox'), el('ask', 'layout.itemsAsk'), UA_FLAG, GLOW],
   'donation-stats': [
     HEADER,
     el('hero', 'layout.hero'),
@@ -546,12 +580,13 @@ export const SUMMARY_TEMPLATES: TemplateType[] = ['final-report', 'archive-journ
 export const YEAR_TEMPLATES: TemplateType[] = ['archive-year', 'report', 'campaigns-chart', 'archive-numbers', 'archive-supporters'];
 const ARCHIVE_ONLY: TemplateType[] = ['archive-journey', 'archive-supporters', 'archive-numbers', 'archive-year'];
 /** One project's wrap-up: for a closed project, not for a year of them. */
-const ONE_PROJECT: TemplateType[] = ['final-report', 'archive-journey', 'funds-flow', 'progress', 'milestone'];
+const ONE_PROJECT: TemplateType[] = ['final-report', 'archive-journey', 'funds-flow', 'progress', 'milestone', 'items-progress'];
 /** Calls to give that make no sense once a project is closed. */
 const NOT_FOR_ARCHIVE: TemplateType[] = ['urgency', 'concrete-ask', 'weekly-recap'];
 
 export const TEMPLATE_GROUPS: TemplateGroup[] = [
   { id: 'progress', labelKey: 'groups.progress', icon: '📊', ids: ['progress', 'milestone', 'urgency', 'concrete-ask', 'funds-flow', 'final-report'] },
+  { id: 'items',    labelKey: 'groups.items',    icon: '🛻', ids: ['items-progress', 'items-puzzle'] },
   { id: 'activity', labelKey: 'groups.activity', icon: '📈', ids: ['daily-activity', 'weekly-recap', 'speed', 'donation-stats'] },
   { id: 'people',   labelKey: 'groups.people',   icon: '🫂', ids: ['thank-you', 'donors-count', 'top-donors', 'top-donors-count', 'emoji-cloud', 'comments'] },
   { id: 'friends',  labelKey: 'groups.friends',  icon: '🤝', ids: ['friends-leaderboard', 'friends-closed', 'friends-stats'] },
@@ -571,7 +606,7 @@ export const cardsModeOf = (app: { ownJar?: unknown; archivedCards?: unknown; ye
 
 /** What a card for one of the user's friendly jars can show: there are only the jar's total and goal,
  * no donations, so only these templates (and the footer-less versions of them) make sense. */
-export const OWN_JAR_TEMPLATES: TemplateType[] = ['friendly-jar', 'progress', 'milestone', 'urgency', 'concrete-ask'];
+export const OWN_JAR_TEMPLATES: TemplateType[] = ['friendly-jar', 'items-puzzle', 'progress', 'milestone', 'urgency', 'concrete-ask'];
 
 /** The gallery's groups in the order to show them: a friendly jar's own card leads for a jar; a closed
  * project gets «Підсумок» first (and those cards aren't repeated in the other groups). */
@@ -583,11 +618,11 @@ export function groupsFor(mode: CardsMode): TemplateGroup[] {
 }
 
 /** Whether a template is offered: a friendly jar's cards get only OWN_JAR_TEMPLATES, a project never gets
- * the friendly-jar one, the «Підсумок» cards are a closed project's alone, a closed project gets no calls
+ * the friendly-jar ones (its card and the puzzle), the «Підсумок» cards are a closed project's alone, a closed project gets no calls
  * to give, and a year gets its own card plus what reads well across many projects. */
 export function offeredFor(id: TemplateType, mode: CardsMode): boolean {
   if (mode === 'ownJar') return OWN_JAR_TEMPLATES.includes(id);
-  if (id === 'friendly-jar') return false;
+  if (id === 'friendly-jar' || id === 'items-puzzle') return false;
   if (mode === 'year') return !NOT_FOR_ARCHIVE.includes(id) && !ONE_PROJECT.includes(id) && (!ARCHIVE_ONLY.includes(id) || YEAR_TEMPLATES.includes(id));
   if (id === 'archive-year') return false;
   if (mode === 'archive') return !NOT_FOR_ARCHIVE.includes(id);
