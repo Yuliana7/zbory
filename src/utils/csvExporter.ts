@@ -55,6 +55,15 @@ export function computeBalances(rows: ManualRow[]): Map<string, string> {
   return map;
 }
 
+/** Rows whose balances are only the running sum of their amounts (typed in, not a bank's) get them
+ * blank again, so that editing an earlier row moves the later balances along. Left as they were, the last
+ * one would disagree with the donations and read as refunds. Rows with a bank's own balances come back as is. */
+export function releaseDerivedBalances(rows: ManualRow[]): ManualRow[] {
+  const blank = rows.map((r) => ({ ...r, balance: '' }));
+  const sums = computeBalances(blank);
+  return rows.every((r) => r.balance === '' || Math.abs(parseFloat(r.balance) - parseFloat(sums.get(r.id)!)) < 0.005) ? blank : rows;
+}
+
 function sortedWithBalance(rows: ManualRow[]): Array<ManualRow & { balance: string }> {
   const balances = computeBalances(rows);
   return sortChronologically(rows).map((row) => ({ ...row, balance: balances.get(row.id)! }));

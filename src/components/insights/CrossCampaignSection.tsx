@@ -87,9 +87,9 @@ export function CrossCampaignSection({ datasets }: { datasets: CampaignDataset[]
                   {formatIsoDate(c.meta.summary.firstDate)} — {formatIsoDate(c.meta.summary.lastDate)}
                 </td>
                 <td className="px-3 py-2.5 text-right text-gray-700">{c.days}</td>
-                <td className="px-3 py-2.5 text-right text-gray-700">{c.donationCount}</td>
+                <td className="px-3 py-2.5 text-right text-gray-700">{c.donationCount || '—'}</td>
                 <td className="px-3 py-2.5 text-right font-semibold text-gray-900 whitespace-nowrap">{formatCurrency(c.totalAmount)}</td>
-                <td className="px-3 py-2.5 text-right text-gray-700 whitespace-nowrap">{formatCurrency(c.medianDonation)}</td>
+                <td className="px-3 py-2.5 text-right text-gray-700 whitespace-nowrap">{c.donationCount ? formatCurrency(c.medianDonation) : '—'}</td>
                 <td className="px-3 py-2.5 text-right text-gray-700 whitespace-nowrap">{formatCurrency(Math.round(c.avgPerDay))}</td>
               </tr>
             ))}

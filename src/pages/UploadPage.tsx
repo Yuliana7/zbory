@@ -12,9 +12,13 @@ import { ItemsScreen } from '../components/upload/screens/ItemsScreen';
 import { ManualEntryEditor } from '../components/upload/ManualEntryEditor';
 import { MonobankImport, type MonobankFetchResult } from '../components/upload/MonobankImport';
 import { MonobankAddJars } from '../components/upload/MonobankAddJars';
-import { downloadCSV, manualRowsToCSVString, rawDonationsToManualRows } from '../utils/csvExporter';
+import { downloadCSV, manualRowsToCSVString, manualRowsToRawDonations, rawDonationsToManualRows, releaseDerivedBalances } from '../utils/csvExporter';
 import { loadCampaignData, type CampaignMeta } from '../utils/campaignStore';
-import type { ManualRow } from '../types';
+import type { ManualRow, RawDonation } from '../types';
+import { NewJarSheet, type NewJarAnswer } from '../components/upload/NewJarSheet';
+import { nameFromFile } from '../utils/archiveImport';
+import { normalizeDonations } from '../utils/csvParser';
+import { ownJarFromRows, saveOwnJar, statementTotal } from '../utils/ownJars';
 import { ArrowLeftIcon } from '../icons';
 
 /** What «Редагувати» opened a saved project for. Each one is a screen of its own. */
@@ -25,12 +29,48 @@ type Focus = 'goal' | 'friends' | 'raffles' | 'items' | 'csv' | 'rows' | 'rename
 export function UploadPage() {
   const { t } = useTranslation('upload');
   const { t: tManual } = useTranslation('manual');
-  const { state, dispatch, handleReset, handleManualDataProceed, handleMergeFile, handleMergeRows, handleMonobankProject, handleLoadCampaign } = useAppContext();
+  const { state, dispatch, handleReset, handleReadStatement, handleNewProject, handleManualDataProceed, handleMergeFile, handleMergeRows, handleMonobankProject, handleLoadCampaign } = useAppContext();
   const { app, isLoading } = state;
   const [editRows, setEditRows] = useState<ManualRow[] | null>(null);
   const [showManual, setShowManual] = useState(false);
   const [showMonobank, setShowMonobank] = useState(false);
   const [focus, setFocus] = useState<Focus | null>(null);
+  // a new jar's donations, read or typed in, waiting for the user to say what the jar is
+  const [incoming, setIncoming] = useState<{ rows: RawDonation[]; fileName: string | null } | null>(null);
+  // a new key brings the home screen back on its lists, read again
+  const [homeKey, setHomeKey] = useState(0);
+
+  const handleNewFile = async (file: File) => {
+    const rows = await handleReadStatement(file);
+    if (rows) setIncoming({ rows, fileName: file.name });
+  };
+
+  const saveIncoming = async ({ kind, name, goal }: NewJarAnswer) => {
+    if (!incoming) return;
+    const { rows, fileName } = incoming;
+    if (kind === 'main') {
+      // no name = one from the file or the dates
+      if (await handleNewProject(rows, { name: name || null, fileName, goal })) setIncoming(null);
+      return;
+    }
+    await saveOwnJar(ownJarFromRows(rows, { name, target: goal }));
+    setIncoming(null);
+    setShowManual(false);
+    setHomeKey((k) => k + 1);
+  };
+
+  const newJarSheet = incoming && (
+    <NewJarSheet
+      source={{
+        from: 'rows',
+        count: normalizeDonations(incoming.rows).donations.length,
+        amount: statementTotal(incoming.rows),
+        name: incoming.fileName ? nameFromFile(incoming.fileName) : '',
+      }}
+      onConfirm={saveIncoming}
+      onCancel={() => setIncoming(null)}
+    />
+  );
 
   // leaving a focused screen without a change of data: back to the list
   const closeFocus = () => {
@@ -75,7 +115,7 @@ export function UploadPage() {
       setFocus(null);
       return;
     }
-    if (action === 'edit') setEditRows(rawDonationsToManualRows(loaded.rawData));
+    if (action === 'edit') setEditRows(releaseDerivedBalances(rawDonationsToManualRows(loaded.rawData)));
   };
 
   if (editRows) {
@@ -136,10 +176,16 @@ export function UploadPage() {
           </button>
         </div>
         <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-6 text-center">{t('manualTitle')}</h2>
-        <ManualEntryEditor onProceed={(rows) => handleManualDataProceed(rows)} isLoading={isLoading} />
+        <ManualEntryEditor onProceed={(rows) => setIncoming({ rows: manualRowsToRawDonations(rows), fileName: null })} isLoading={isLoading} />
+        {newJarSheet}
       </div>
     );
   }
 
-  return <HomeScreen onMonobank={() => setShowMonobank(true)} onManual={() => setShowManual(true)} onAction={handleCampaignAction} />;
+  return (
+    <>
+      <HomeScreen key={homeKey} onFile={handleNewFile} onMonobank={() => setShowMonobank(true)} onManual={() => setShowManual(true)} onAction={handleCampaignAction} />
+      {newJarSheet}
+    </>
+  );
 }

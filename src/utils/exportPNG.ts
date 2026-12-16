@@ -88,14 +88,17 @@ export async function renderToPNGDataUrl(
   return render();
 }
 
+export async function renderToPNGFile(element: HTMLElement, filename: string, width: number, height: number): Promise<File> {
+  return new File([dataUrlToBytes(await renderToPNGDataUrl(element, width, height))], filename, { type: 'image/png' });
+}
+
 export async function exportToPNG(
   element: HTMLElement,
   filename: string,
   width: number,
   height: number
 ): Promise<void> {
-  const dataUrl = await renderToPNGDataUrl(element, width, height);
-  await saveBlob(new Blob([dataUrlToBytes(dataUrl)], { type: 'image/png' }), filename);
+  await saveBlob(await renderToPNGFile(element, filename, width, height), filename);
 }
 
 export function dataUrlToBytes(dataUrl: string): Uint8Array<ArrayBuffer> {

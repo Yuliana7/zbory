@@ -212,6 +212,46 @@ export function withAmountsByDay(aggregates: Aggregates, days: Array<{ date: str
   };
 }
 
+/** No donations at all: every per-donation figure is zero. */
+export const emptyAggregates = (firstDate: Date, lastDate: Date): Aggregates => ({
+  totalAmount: 0,
+  totalRaised: 0,
+  donationCount: 0,
+  avgDonation: 0,
+  medianDonation: 0,
+  modeDonation: 0,
+  p25Donation: 0,
+  p75Donation: 0,
+  minDonation: 0,
+  maxDonation: 0,
+  withdrawals: [],
+  totalWithdrawn: 0,
+  currentBalance: 0,
+  impliedRefunds: 0,
+  byDay: new Map(),
+  byHour: new Map(),
+  byDate: new Map(),
+  cumulative: [],
+  firstDate,
+  lastDate,
+  smallDonations: 0,
+  mediumDonations: 0,
+  largeDonations: 0,
+  topDonors: [],
+  topDonorsByCount: [],
+  uniqueDonors: 0,
+  anonymousDonations: 0,
+});
+
+/** Donations plus money known only by day; either may be missing (friendly jars without donations are
+ * compared by their amounts alone). */
+export function aggregateWithDays(donations: Donation[], withdrawals: Withdrawal[], currentBalance: number, days: Array<{ date: string; amount: number }> = []): Aggregates {
+  if (donations.length > 0) return withAmountsByDay(aggregateDonations(donations, withdrawals, currentBalance), days);
+  const known = days.filter((d) => d.amount > 0).map((d) => d.date).sort();
+  if (known.length === 0) return emptyAggregates(new Date(), new Date());
+  return withAmountsByDay(emptyAggregates(new Date(`${known[0]}T12:00:00`), new Date(`${known[known.length - 1]}T12:00:00`)), days);
+}
+
 /**
  * True when a donor name is just an anonymity marker rather than a person:
  * empty, or contains no letters/digits at all (🐈, ❤️ and similar).

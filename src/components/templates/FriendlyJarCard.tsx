@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { OwnJar } from '../../types';
 import { DEFAULT_PALETTE, type Palette } from '../../utils/palettes';
 import { rem } from '../../utils/units';
-import { goalPct, ownJarLink } from '../../utils/ownJars';
+import { goalPct } from '../../utils/ownJars';
 import { CardHeader, CardShell, GlowBlob, NoWrap, UAFlagBar } from './shared';
 
 interface FriendlyJarCardProps {
@@ -35,7 +35,6 @@ export const FriendlyJarCard = forwardRef<HTMLDivElement, FriendlyJarCardProps>(
     const left = goal ? Math.max(0, goal - jar.raised) : 0;
     const main = jar.main?.title ? jar.main : null;
     const mainPct = main ? goalPct(main.raised ?? 0, main.goal) : null;
-    const link = (textOverrides.linkUrl ?? (jar.shortId ? ownJarLink(jar.shortId) : '')).trim();
 
     return (
       <CardShell ref={ref} format={format} palette={p} bgOverride={bgOverride} safeZonePad={safeZonePad}>
@@ -116,12 +115,6 @@ export const FriendlyJarCard = forwardRef<HTMLDivElement, FriendlyJarCardProps>(
                   )}
                 </div>
               )}
-            </div>
-          )}
-
-          {!hidden.has('linkBox') && link && (
-            <div data-element="linkBox" style={{ textAlign: 'center', fontSize: fz(30), fontWeight: 700, color: p.primary, overflowWrap: 'anywhere' }}>
-              🔗 {link}
             </div>
           )}
         </div>

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../../context/AppContext';
-import type { OwnJar } from '../../types';
-import { goalPct, listOwnJars, ownJarDataset, removeOwnJar, renameOwnJar, setOwnJarArchived, setOwnJarStatement } from '../../utils/ownJars';
-import { listCampaigns, type CampaignMeta } from '../../utils/campaignStore';
+import type { OwnJar, RawDonation } from '../../types';
+import { canBeMain, isSurelyFriendly, ownJarToProject, type JarKind } from '../../utils/jarKind';
+import { DonationsScreen } from '../ownJars/DonationsScreen';
+import { ReturnSheet } from './ReturnSheet';
+import { goalPct, isReadFromMonobank, listOwnJars, ownJarDataset, removeOwnJar, renameOwnJar, setOwnJarArchived, setOwnJarStatement } from '../../utils/ownJars';
+import { listCampaigns, shareIdOf, type CampaignMeta } from '../../utils/campaignStore';
 import { archiveYear, goalOutcome, isArchived } from '../../utils/archive';
 import { downloadCSV, manualRowsToCSVString, rawDonationsToManualRows } from '../../utils/csvExporter';
 import { normalizeDonations, parseCSV } from '../../utils/csvParser';
@@ -29,6 +32,8 @@ export function ArchivedOwnJar({ id }: { id: string }) {
   const [mainProject, setMainProject] = useState<CampaignMeta | null>(null);
   const [reading, setReading] = useState(false);
   const [statementError, setStatementError] = useState<string | null>(null);
+  const [typing, setTyping] = useState(false);
+  const [returning, setReturning] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -37,7 +42,7 @@ export function ArchivedOwnJar({ id }: { id: string }) {
         const found = all.find((j) => j.id === id) ?? null;
         setJar(found ?? 'missing');
         const short = found?.main?.shortId;
-        if (short) return listCampaigns().then((cs) => setMainProject(cs.find((c) => isArchived(c) && c.monobankJar?.shortId === short) ?? null));
+        if (short) return listCampaigns().then((cs) => setMainProject(cs.find((c) => isArchived(c) && shareIdOf(c) === short) ?? null));
       })
       .catch(() => setJar('missing'));
   }, [id]);
@@ -87,6 +92,11 @@ export function ArchivedOwnJar({ id }: { id: string }) {
       if (fileRef.current) fileRef.current.value = '';
     }
   };
+  const saveDonations = async (rows: RawDonation[]) => {
+    setStatementError(null);
+    setJar(await setOwnJarStatement(jar, rows));
+    setTyping(false);
+  };
   const removeStatement = async () => {
     if (!window.confirm(t('statement.removeConfirm'))) return;
     setJar(await setOwnJarStatement(jar, null));
@@ -112,9 +122,10 @@ export function ArchivedOwnJar({ id }: { id: string }) {
     back();
   };
 
-  const unarchive = async () => {
-    if (!window.confirm(t('page.unarchiveConfirm', { name: jar.name || '—' }))) return;
-    await setOwnJarArchived(jar, null);
+  // back to the list it belongs to: as a main jar, it becomes a project on its own donations
+  const unarchive = async (kind: JarKind) => {
+    if (kind === 'friendly') await setOwnJarArchived(jar, null);
+    else if (!(await ownJarToProject(jar))) throw new Error('no donations');
     dispatch({ type: 'SECTION_CHANGED', payload: 'active' });
   };
 
@@ -203,6 +214,9 @@ export function ArchivedOwnJar({ id }: { id: string }) {
           <button onClick={() => fileRef.current?.click()} disabled={reading} className="btn-secondary flex w-full items-center justify-center gap-2">
             {reading ? t('statement.reading') : t('statement.add')}
           </button>
+          <button onClick={() => setTyping(true)} disabled={reading} className="btn-secondary w-full">
+            {t('statement.manual')}
+          </button>
           {fileInput}
         </section>
       )}
@@ -262,11 +276,13 @@ export function ArchivedOwnJar({ id }: { id: string }) {
       <div className="flex flex-col items-center gap-1 pt-1">
         {jar.shortId && <CopyJarLink shortId={jar.shortId} />}
         {told && (
-          <div className="flex items-center gap-1 text-sm">
+          <div className="flex flex-wrap items-center justify-center gap-x-1 text-sm">
+            <button onClick={() => setTyping(true)} className="px-2 py-2 font-medium text-gray-600 underline hover:text-gray-900">
+              {t('statement.edit')}
+            </button>
             <button onClick={() => fileRef.current?.click()} disabled={reading} className="px-2 py-2 font-medium text-gray-600 underline hover:text-gray-900">
               {reading ? t('statement.reading') : t('statement.replace')}
             </button>
-            <span className="text-gray-300" aria-hidden="true">·</span>
             <button onClick={() => void removeStatement()} className="px-2 py-2 font-medium text-gray-600 underline hover:text-gray-900">
               {t('statement.remove')}
             </button>
@@ -278,13 +294,26 @@ export function ArchivedOwnJar({ id }: { id: string }) {
             {statementError}
           </p>
         )}
-        <button onClick={() => void unarchive()} className="px-2 py-2 text-sm font-medium text-gray-600 underline hover:text-gray-900">
+        <button onClick={() => setReturning(true)} className="px-2 py-2 text-sm font-medium text-gray-600 underline hover:text-gray-900">
           {t('page.unarchive')}
         </button>
         <button onClick={() => void remove()} className="px-2 py-2 text-sm font-medium text-red-600 underline hover:text-red-800">
           {t('page.delete')}
         </button>
       </div>
+
+      {typing && (
+        <DonationsScreen
+          name={jar.name}
+          rows={jar.statement}
+          target={isReadFromMonobank(jar) ? jar.raised : undefined}
+          onSave={(rows) => void saveDonations(rows)}
+          onClose={() => setTyping(false)}
+        />
+      )}
+      {returning && (
+        <ReturnSheet name={jar.name} kind="friendly" fixed={isSurelyFriendly(jar)} noMain={!canBeMain(jar)} onConfirm={unarchive} onCancel={() => setReturning(false)} />
+      )}
     </div>
   );
 }

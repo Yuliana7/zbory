@@ -12,6 +12,7 @@ import {
   rowsToFriends,
   type FriendDraftRow,
 } from '../utils/friendJars';
+import { shareIdOf } from '../utils/campaignStore';
 import { JarError, fetchPublicJar, lookupJar, parseJarRef, type JarErrorKind, type PublicJar } from '../utils/monobankJar';
 
 /** Pause between two reads when ids are added one by one. */
@@ -54,8 +55,8 @@ export function useFriendsDraft() {
   const { state, handleFriendsChange } = useAppContext();
   const saved = state.app.friends;
   const savedRef = useRef(saved);
-  const mainShortIdRef = useRef(state.app.monobankJar?.shortId);
-  mainShortIdRef.current = state.app.monobankJar?.shortId;
+  const mainShortIdRef = useRef(shareIdOf(state.app));
+  mainShortIdRef.current = shareIdOf(state.app);
   savedRef.current = saved;
 
   const [rows, setRowsState] = useState<FriendDraftRow[]>(() => friendsToRows(saved));

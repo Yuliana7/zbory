@@ -377,14 +377,16 @@ export interface AppState {
   monobankJar?: MonobankJarRef;
   /** when the jar's statement was last read from Monobank (ms) */
   monobankSyncedAt?: number;
+  /** the short id of the main jar's share link, for a project added by its link (see shareIdOf) */
+  jarShortId?: string;
   /** the friends editor is open from analytics; done/back returns there */
   friendsEdit?: { returnTo: 'insights' };
   /** the raffles screen is open from analytics; done/back returns there */
   rafflesEdit?: boolean;
   /** the «Що збираємо» screen is open from analytics; done/back returns there */
   itemsEdit?: boolean;
-  /** set while cards are made for one of the user's friendly jars: there is no statement, only this
-   * jar's numbers, so steps 2 and 3 are replaced by the jar list and only jar-friendly templates show */
+  /** set while one of the user's friendly jars is open: step 2 is its own analytics page, and only
+   * jar-friendly templates show, made from the jar's amount and goal */
   ownJar?: OwnJar;
   /** which page of step 2 is showing */
   insightsView?: InsightsView;
@@ -408,6 +410,13 @@ export interface CampaignDataset {
   id: string;
   name: string;
   rawData: RawDonation[];
+  /** the jar's own goal */
+  goal?: number;
+  /** money with no donation behind it, by day (a friendly jar Monobank tells only the amount of) */
+  days?: Array<{ date: string; amount: number }>;
+  /** a friendly jar that feeds another jar of the set: its donations are already in that jar's statement,
+   * so it has a line of its own but is never added to anything the set comes to together */
+  feeds?: boolean;
 }
 
 // Comment analysis results

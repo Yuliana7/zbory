@@ -1,13 +1,19 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { OwnJar } from '../../types';
-import { addOwnJar, attachJarLink, likelySameAsTied, listOwnJars, saveOwnJar } from '../../utils/ownJars';
+import type { OwnJar, RawDonation } from '../../types';
+import { useAppContext } from '../../context/AppContext';
+import { listCampaigns, shareIdOf } from '../../utils/campaignStore';
+import { NewJarSheet, type NewJarAnswer } from '../upload/NewJarSheet';
+import { DonationsScreen } from './DonationsScreen';
+import { addOwnJar, attachJarLink, likelySameAsTied, listOwnJars, saveOwnJar, setOwnJarStatement } from '../../utils/ownJars';
+import type { JarKind } from '../../utils/jarKind';
 import { isArchived } from '../../utils/archive';
 import { fmtUah } from '../../utils/friendJars';
 import { PlusIcon, SpinnerIcon } from '../../icons';
 
-/** «Дружня банка за посиланням»: a friendly jar read from its public link — the user's own one, or one
- * they follow. When it is probably a jar already added through the user's token (same name and goal, no
+/** «Банка за посиланням»: a jar read from its public link — the user's own one, or one they follow. Main or
+ * friendly is asked, unless Monobank says the jar feeds another one. The link brings no history, so the
+ * donations can be typed in by day: a main jar needs them to become a project, a friendly one can wait. When it is probably a jar already added through the user's token (same name and goal, no
  * link yet), the user picks: merge (the link joins that jar) or keep it separate. */
 export function AddJarByLink({ onAdded }: { onAdded: () => void }) {
   const { t } = useTranslation('upload');
@@ -15,6 +21,9 @@ export function AddJarByLink({ onAdded }: { onAdded: () => void }) {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { handleNewProject } = useAppContext();
+  const [read, setRead] = useState<OwnJar | null>(null);
+  const [typing, setTyping] = useState<{ jar: OwnJar; kind: JarKind } | null>(null);
   const [same, setSame] = useState<{ read: OwnJar; known: OwnJar } | null>(null);
 
   const add = async () => {
@@ -35,9 +44,35 @@ export function AddJarByLink({ onAdded }: { onAdded: () => void }) {
       setSame({ read: res.jar, known });
       return;
     }
-    await saveOwnJar(res.jar);
     setBusy(false);
-    onAdded();
+    setRead(res.jar);
+  };
+
+  const confirm = async ({ kind, donations }: NewJarAnswer) => {
+    if (!read) return;
+    if (kind === 'main') {
+      if (read.shortId && (await listCampaigns()).some((c) => shareIdOf(c) === read.shortId)) {
+        setRead(null);
+        setError(tExport('friends.jarErrors.duplicate'));
+        return;
+      }
+    } else await saveOwnJar(read);
+    setRead(null);
+    if (donations) setTyping({ jar: read, kind });
+    else onAdded();
+  };
+
+  const saveDonations = async (rows: RawDonation[]) => {
+    if (!typing) return;
+    const { jar, kind } = typing;
+    setBusy(true);
+    // a main jar opens its analytics, leaving this screen
+    if (kind === 'main') await handleNewProject(rows, { name: jar.name || null, goal: jar.target, jarShortId: jar.shortId });
+    else {
+      await setOwnJarStatement(jar, rows);
+      onAdded();
+    }
+    setBusy(false);
   };
 
   const decide = async (merge: boolean) => {
@@ -53,7 +88,12 @@ export function AddJarByLink({ onAdded }: { onAdded: () => void }) {
         return;
       }
       await saveOwnJar(res.jar);
-    } else await saveOwnJar(same.read);
+    } else {
+      setBusy(false);
+      setRead(same.read);
+      setSame(null);
+      return;
+    }
     setBusy(false);
     setSame(null);
     onAdded();
@@ -112,6 +152,23 @@ export function AddJarByLink({ onAdded }: { onAdded: () => void }) {
         <p role="alert" className="mt-1.5 px-1 text-xs text-red-600">
           {error}
         </p>
+      )}
+      {read && (
+        <NewJarSheet source={{ from: 'link', amount: read.raised, name: read.name, feeds: read.main && (read.main.title ?? '') }} onConfirm={confirm} onCancel={() => setRead(null)} />
+      )}
+      {typing && (
+        <DonationsScreen
+          name={typing.jar.name}
+          target={typing.jar.raised}
+          busy={busy}
+          onSave={(rows) => void saveDonations(rows)}
+          // a friendly jar is saved by now; a main one isn't, so its question comes back
+          onClose={() => {
+            if (typing.kind === 'friendly') onAdded();
+            else setRead(typing.jar);
+            setTyping(null);
+          }}
+        />
       )}
     </div>
   );

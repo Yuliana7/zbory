@@ -37,6 +37,9 @@ export interface CampaignMeta {
   monobankJar?: MonobankJarRef;
   /** when the statement was last read from Monobank (ms) */
   monobankSyncedAt?: number;
+  /** the short id of the jar's share link, when the project was added by it: Monobank gives no history that
+   * way, so this is not a `monobankJar` and the project can't be renewed from it */
+  jarShortId?: string;
   createdAt: number;
   updatedAt: number;
   summary: CampaignSummary;
@@ -52,6 +55,9 @@ export interface ArchiveSnapshot {
   /** with no goal set: whether the user said, on closing, that it reached its goal (unset = not said) */
   goalReached?: boolean;
 }
+
+/** The short id of a project's share link, wherever it came from. */
+export const shareIdOf = (p: { monobankJar?: MonobankJarRef; jarShortId?: string }) => p.monobankJar?.shortId ?? p.jarShortId;
 
 interface CampaignData {
   id: string;
@@ -117,6 +123,8 @@ export interface SaveCampaignInput {
   monobankJar?: MonobankJarRef;
   /** Omit to keep the saved time of the last Monobank read */
   monobankSyncedAt?: number;
+  /** Omit to keep the saved share link */
+  jarShortId?: string;
 }
 
 export async function saveCampaign(input: SaveCampaignInput): Promise<CampaignMeta> {
@@ -132,6 +140,7 @@ export async function saveCampaign(input: SaveCampaignInput): Promise<CampaignMe
     goal: input.goal,
     monobankJar: input.monobankJar ?? existingData?.monobankJar,
     monobankSyncedAt: input.monobankSyncedAt ?? existingMeta?.monobankSyncedAt,
+    ...(input.jarShortId ?? existingMeta?.jarShortId ? { jarShortId: input.jarShortId ?? existingMeta?.jarShortId } : null),
     createdAt: existingMeta?.createdAt ?? now,
     updatedAt: now,
     summary: computeCampaignSummary(input.rawData),

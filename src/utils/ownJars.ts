@@ -8,9 +8,10 @@ import { cleanItems } from './collectItems';
 import type { Aggregates, CampaignDataset, CollectItem, FriendSnapshot, MainJarInfo, OwnJar, RawDonation } from '../types';
 import type { MonoJar } from './monobankApi';
 import { normalizeDonations } from './csvParser';
+import { aggregateDonations, emptyAggregates } from './dataAggregator';
 import { dayKey } from './dailyBreakdown';
 import { getBackend } from './db';
-import { friendNameKey, jarShareLink, nextHistory } from './friendJars';
+import { friendNameKey, nextHistory } from './friendJars';
 import { generateId } from './id';
 import { JarError, fetchPublicJar, lookupJar, parseJarRef, type FetchJarOptions, type JarErrorKind, type PublicJar } from './monobankJar';
 import { readJars, STALE_AFTER_MS, type ReadOptions } from './friendsRefresh';
@@ -76,10 +77,22 @@ export async function setOwnJarMain(jar: OwnJar, main: OwnJarMain, now: number =
   return next;
 }
 
-/** Adds the jar's own statement, or (`null`) takes it away. */
+/** Monobank tells this jar's amount (by its link or the user's token); otherwise its statement does. */
+export const isReadFromMonobank = (jar: OwnJar) => !!(jar.jarId || jar.monoId);
+
+/** What a statement's donations come to, refunds out. */
+export function statementTotal(rows: RawDonation[]): number {
+  const { donations, withdrawals, currentBalance } = normalizeDonations(rows);
+  return donations.length ? aggregateDonations(donations, withdrawals, currentBalance).totalAmount : 0;
+}
+
+/** Adds the jar's own statement (a file, or donations typed in), or (`null`) takes it away. A jar Monobank
+ * can't be asked about is worth what its statement says. */
 export async function setOwnJarStatement(jar: OwnJar, rows: RawDonation[] | null, now: number = Date.now()): Promise<OwnJar> {
   const { statement: _rows, statementAddedAt: _at, ...rest } = jar;
-  const next: OwnJar = rows ? { ...rest, statement: rows, statementAddedAt: now } : { ...rest, updatedAt: now };
+  const next: OwnJar = rows
+    ? { ...rest, ...(isReadFromMonobank(jar) ? null : { raised: statementTotal(rows) }), statement: rows, statementAddedAt: now }
+    : { ...rest, updatedAt: now };
   await saveOwnJar(next);
   return next;
 }
@@ -106,9 +119,118 @@ export function ownJarDays(jar: OwnJar): Array<{ date: string; amount: number }>
   return [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, amount]) => ({ date, amount }));
 }
 
+/** A friendly jar known only by its donations (a file, or typed in): no link, so it is never read. */
+export function ownJarFromRows(rows: RawDonation[], { name, target }: { name: string; target?: number }, now: number = Date.now()): OwnJar {
+  return {
+    id: generateId(),
+    name: name.trim(),
+    raised: statementTotal(rows),
+    ...(target ? { target } : null),
+    jarId: '',
+    addedAt: now,
+    updatedAt: now,
+    statement: rows,
+    statementAddedAt: now,
+  };
+}
+
+/** The jar with the history its statement tells: a point per day of donations, then whatever the app
+ * recorded after them. Donations that don't add up to what the jar showed next (only part of them typed in)
+ * would draw a jump that never happened, so then the app's own records stay as they are. */
+export function withStatementHistory(jar: OwnJar, now: number = Date.now()): OwnJar {
+  const donations = jar.statement ? normalizeDonations(jar.statement).donations : [];
+  if (!donations.length) return jar;
+  const gross = donations.reduce((s, d) => s + d.amount, 0);
+  const share = statementTotal(jar.statement!) / gross; // refunds out
+  const points: FriendSnapshot[] = [];
+  let sum = 0;
+  for (const d of [...donations].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())) {
+    sum += d.amount * share;
+    // a day typed in today stands at noon, which may still be ahead
+    const point = { at: Math.min(d.timestamp.getTime(), now), raised: sum };
+    const last = points[points.length - 1];
+    if (last && dayKey(new Date(last.at)) === dayKey(new Date(point.at))) points[points.length - 1] = point;
+    else points.push(point);
+  }
+  const last = points[points.length - 1];
+  const after = (jar.history ?? []).filter((h) => h.at > last.at);
+  if (last.raised < (after[0]?.raised ?? jar.raised) * 0.99) return jar;
+  return { ...jar, history: [...points, ...after] };
+}
+
 /** A jar's statement as one of the datasets a set of statements is loaded from (the year's cards). */
 export const ownJarDataset = (jar: OwnJar): CampaignDataset | null =>
   jar.statement && ownJarDonationCount(jar) > 0 ? { id: `own:${jar.id}`, name: jar.name || '—', rawData: jar.statement } : null;
+
+/** What the jar holds beyond its donations (only some of them typed in); 0 when they add up to its amount,
+ * give or take a percent. */
+export function untoldAmount(jar: OwnJar): number {
+  if (!jar.statement) return jar.raised;
+  const rest = jar.raised - statementTotal(jar.statement);
+  return rest > Math.max(1, jar.raised * 0.01) ? rest : 0;
+}
+
+/** The money a jar's donations don't account for, by day: what each reading of its amount showed beyond the
+ * donations up to that day. With no donations it is every change the app saw (ownJarDays). A donation
+ * typed in with a later date than the reading that already held its money takes it back off, so the days
+ * always come to untoldAmount. */
+export function untoldDays(jar: OwnJar, now: number = Date.now()): Array<{ date: string; amount: number }> {
+  if (ownJarDonationCount(jar) === 0) return ownJarDays(jar);
+  const total = untoldAmount(jar);
+  if (total === 0) return [];
+  const { donations } = normalizeDonations(jar.statement!);
+  const share = statementTotal(jar.statement!) / donations.reduce((s, d) => s + d.amount, 0); // refunds out
+  const read = new Map<string, number>();
+  for (const h of [...(jar.history ?? [])].sort((a, b) => a.at - b.at)) read.set(dayKey(new Date(h.at)), h.raised);
+  const beyond = [...read.entries()].map(([date, raised]) => ({
+    date,
+    amount: raised - share * donations.reduce((s, d) => (dayKey(d.timestamp) <= date ? s + d.amount : s), 0),
+  }));
+  // where it all ends up, on the day of the last read
+  beyond.push({ date: dayKey(new Date(jar.syncedAt ?? now)), amount: total });
+  // never more on a day than what is still unaccounted for later
+  let cap = Infinity;
+  for (let i = beyond.length - 1; i >= 0; i--) beyond[i].amount = cap = Math.max(0, Math.min(cap, beyond[i].amount));
+  const days = new Map<string, number>();
+  let seen = 0;
+  for (const { date, amount } of beyond) {
+    if (amount - seen > 0.005) days.set(date, (days.get(date) ?? 0) + amount - seen);
+    seen = amount;
+  }
+  return [...days.entries()].map(([date, amount]) => ({ date, amount }));
+}
+
+/** A jar to compare with others: its donations if it has them, and whatever they don't account for by the
+ * days the app saw it (untoldDays), so the jar always comes to the amount the list shows. `feeds`: see CampaignDataset. */
+export function ownJarForCompare(jar: OwnJar, feeds: boolean, now: number = Date.now()): CampaignDataset {
+  const stated = ownJarDataset(jar);
+  const days = untoldDays(jar, now);
+  return {
+    id: `own:${jar.id}`,
+    name: jar.name || '—',
+    rawData: stated?.rawData ?? [],
+    ...(days.length ? { days } : null),
+    ...(feeds ? { feeds } : null),
+  };
+}
+
+/** A read's result over the jar as it is now: the read takes a while, and the user may have changed the
+ * jar meanwhile (donations, the main items, a link), so only what Monobank tells is taken from it. */
+export function withRead(current: OwnJar, read: OwnJar): OwnJar {
+  return {
+    ...current,
+    name: read.name,
+    raised: read.raised,
+    target: read.target,
+    closed: read.closed,
+    syncedAt: read.syncedAt,
+    history: read.history,
+    shortId: read.shortId ?? current.shortId,
+    monoId: read.monoId ?? current.monoId,
+    main: read.main ?? current.main,
+    updatedAt: Math.max(current.updatedAt ?? 0, read.updatedAt ?? 0) || undefined,
+  };
+}
 
 /** Moves a jar to the archive, or (`null`) back to the active ones. */
 export async function setOwnJarArchived(jar: OwnJar, archivedAt: number | null, now: number = Date.now()): Promise<OwnJar> {
@@ -397,10 +519,7 @@ export async function renewOwnJarsOfficial(
 
 /** Open jars nobody has read for a while: what the tab renews by itself when opened. */
 export const ownJarsStale = (jars: OwnJar[], now: number, maxAge = STALE_AFTER_MS) =>
-  jars.some((j) => !j.closed && (!j.syncedAt || now - j.syncedAt > maxAge));
-
-/** The link as printed on a card: without the scheme, which only takes room. */
-export const ownJarLink = (shortId: string) => jarShareLink(shortId).replace(/^https:\/\//, '');
+  jars.some((j) => !j.closed && isReadFromMonobank(j) && (!j.syncedAt || now - j.syncedAt > maxAge));
 
 /** Raised ÷ goal as a whole percent (rounded down, so 99.6% never claims 100), or null without a goal. */
 export const goalPct = (raised: number, goal: number | undefined) => (goal && goal > 0 ? Math.floor((raised / goal) * 100) : null);
@@ -411,35 +530,8 @@ export const goalPct = (raised: number, goal: number | undefined) => (goal && go
  * the app has of the jar to the latest read.
  */
 export function ownJarAggregates(jar: OwnJar, now: number = Date.now()): Aggregates {
-  const first = new Date(jar.history?.[0]?.at ?? jar.addedAt);
+  const history = withStatementHistory(jar, now).history;
+  const first = new Date(history?.[0]?.at ?? jar.addedAt);
   const last = new Date(jar.syncedAt ?? now);
-  return {
-    totalAmount: jar.raised,
-    totalRaised: jar.raised,
-    donationCount: 0,
-    avgDonation: 0,
-    medianDonation: 0,
-    modeDonation: 0,
-    p25Donation: 0,
-    p75Donation: 0,
-    minDonation: 0,
-    maxDonation: 0,
-    withdrawals: [],
-    totalWithdrawn: 0,
-    currentBalance: jar.raised,
-    impliedRefunds: 0,
-    byDay: new Map(),
-    byHour: new Map(),
-    byDate: new Map(),
-    cumulative: [],
-    firstDate: first,
-    lastDate: last < first ? first : last,
-    smallDonations: 0,
-    mediumDonations: 0,
-    largeDonations: 0,
-    topDonors: [],
-    topDonorsByCount: [],
-    uniqueDonors: 0,
-    anonymousDonations: 0,
-  };
+  return { ...emptyAggregates(first, last < first ? first : last), totalAmount: jar.raised, totalRaised: jar.raised, currentBalance: jar.raised };
 }

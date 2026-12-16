@@ -1,14 +1,12 @@
 import { forwardRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { RawDonation } from '../../types';
-import type { CampaignMeta } from '../../utils/campaignStore';
-import { analyzeCampaigns } from '../../utils/campaignAnalytics';
+import { analyzeCampaigns, type AnalysisItem } from '../../utils/campaignAnalytics';
 import { DEFAULT_PALETTE, type Palette } from '../../utils/palettes';
 import { rem } from '../../utils/units';
 import { NoWrap, CardHeader, UAFlagBar, CardShell, GlowBlob } from './shared';
 
 interface CampaignsChartCardProps {
-  items: Array<{ meta: CampaignMeta; rawData: RawDonation[] }>;
+  items: AnalysisItem[];
   format?: 'post' | 'post-4-5' | 'story';
   palette?: Palette;
   textOverrides?: Record<string, string>;

@@ -4,7 +4,6 @@ import type { TemplateType, Aggregates, CommentInsights, CardState, SharedStyle,
 import { ItemsProgressCard } from '../../components/templates/ItemsProgressCard';
 import { ItemsPuzzleCard } from '../../components/templates/ItemsPuzzleCard';
 import { FriendlyJarCard } from '../../components/templates/FriendlyJarCard';
-import { ownJarLink } from '../../utils/ownJars';
 import { CardFontContext, DEFAULT_FONT_ID, fontStack } from '../../utils/cardFonts';
 import { ProgressCard } from '../../components/templates/ProgressCard';
 import { DailyActivityCard } from '../../components/templates/DailyActivityCard';
@@ -207,13 +206,10 @@ function TemplateRenderer({
   // Default "title" to the saved campaign's name until the user sets their own
   // override for this card — never for multi-campaign templates. Checked with
   // `=== undefined` (not falsy) so a deliberately-cleared, blank title is kept.
-  const withTitle =
+  const effectiveTextOverrides =
     activeCampaignName && textOverrides.title === undefined && !MULTI_CAMPAIGN_TEMPLATES.has(templateId)
       ? { ...textOverrides, title: activeCampaignName }
       : textOverrides;
-  // a friendly jar's cards point at the jar itself until the user types another link
-  const effectiveTextOverrides =
-    ownJar?.shortId && withTitle.linkUrl === undefined ? { ...withTitle, linkUrl: ownJarLink(ownJar.shortId) } : withTitle;
   const { t: tCamp } = useTranslation('campaigns');
   // Report period rides in textOverrides (key 'periodKey') so it survives
   // card persistence and batch export without a new CardState field.

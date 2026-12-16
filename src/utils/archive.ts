@@ -3,7 +3,7 @@
 // jar's statement, which it carries).
 
 import type { OwnJar, YearRecap } from '../types';
-import { computeCampaignSummary, type CampaignMeta } from './campaignStore';
+import { computeCampaignSummary, shareIdOf, type CampaignMeta } from './campaignStore';
 import { ownJarDataset, ownJarDays, ownJarDonationCount } from './ownJars';
 
 export const isArchived = (item: { archivedAt?: number }) => !!item.archivedAt;
@@ -59,7 +59,7 @@ export function ownJarLastDay(jar: OwnJar, now: number = Date.now()): string {
 /** The user's own jars that count on their own in a year: all but those feeding one of these projects,
  * whose money is already in that project's statement (and whose helpers already count them). */
 export function ownJarsOnTheirOwn(campaigns: CampaignMeta[], ownJars: OwnJar[]): OwnJar[] {
-  const fed = new Set(campaigns.map((c) => c.monobankJar?.shortId).filter(Boolean));
+  const fed = new Set(campaigns.map(shareIdOf).filter(Boolean));
   return ownJars.filter((j) => !j.main?.shortId || !fed.has(j.main.shortId));
 }
 

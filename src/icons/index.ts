@@ -16,6 +16,7 @@ export * from './ImageIcon';
 export * from './PlusIcon';
 export * from './RefreshIcon';
 export * from './SaveIcon';
+export * from './ShareIcon';
 export * from './SpinnerIcon';
 export * from './TrashIcon';
 export * from './TruckIcon';

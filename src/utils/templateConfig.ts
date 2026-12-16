@@ -71,7 +71,6 @@ export const TEMPLATE_TEXT_FIELDS: Record<TemplateType, TextFieldDef[]> = {
     { key: 'title' },
     { key: 'remainingLabel' },
     { key: 'currencyLabel' },
-    { key: 'linkUrl' },
     { key: 'collectedLabel' },
     { key: 'goalLabel' },
     ...FOOTER_FIELDS,
@@ -118,7 +117,6 @@ export const TEMPLATE_TEXT_FIELDS: Record<TemplateType, TextFieldDef[]> = {
     { key: 'unitAmount' },
     { key: 'donationsWord' },
     { key: 'closingLine' },
-    { key: 'linkUrl' },
     ...FOOTER_FIELDS,
   ],
   'emoji-cloud': [
@@ -177,7 +175,6 @@ export const TEMPLATE_TEXT_FIELDS: Record<TemplateType, TextFieldDef[]> = {
     { key: 'shareLabel' },
     { key: 'leftLabel' },
     { key: 'reachedLabel' },
-    { key: 'linkUrl' },
   ],
   'friends-leaderboard': [
     { key: 'title' },
@@ -207,7 +204,6 @@ export const TEMPLATE_TEXT_FIELDS: Record<TemplateType, TextFieldDef[]> = {
     { key: 'reachedLabel' },
     { key: 'mainLabel' },
     { key: 'mainRaisedLabel' },
-    { key: 'linkUrl' },
   ],
   // a closed project's «Підсумок» cards
   'archive-journey': [{ key: 'title' }, { key: 'goalLabel' }, { key: 'currencyLabel' }, { key: 'milestonesLabel' }, { key: 'dayWord' }],
@@ -421,7 +417,6 @@ export const TEMPLATE_REMOVABLE_ELEMENTS: Record<TemplateType, RemovableElement[
     HEADER,
     el('hero', 'layout.hero'),
     el('progressBar', 'layout.progressBar'),
-    el('linkBox', 'layout.linkBox'),
     FOOTER,
     UA_FLAG,
     GLOW,
@@ -469,7 +464,6 @@ export const TEMPLATE_REMOVABLE_ELEMENTS: Record<TemplateType, RemovableElement[
     HEADER,
     el('hero', 'layout.hero'),
     el('progressBar', 'layout.progressBar'),
-    el('linkBox', 'layout.linkBox'),
     FOOTER,
     UA_FLAG,
     GLOW,
@@ -502,7 +496,7 @@ export const TEMPLATE_REMOVABLE_ELEMENTS: Record<TemplateType, RemovableElement[
   'raffle-jars': [HEADER, el('prize', 'layout.rafflePrize'), el('hero', 'layout.hero'), el('condition', 'layout.raffleCondition'), UA_FLAG, GLOW],
   'raffle-biggest': [HEADER, el('prize', 'layout.rafflePrize'), el('hero', 'layout.hero'), el('competition', 'layout.raffleCompetition'), el('condition', 'layout.raffleCondition'), UA_FLAG, GLOW],
   'items-progress': [HEADER, el('hero', 'layout.hero'), el('art', 'layout.itemsArt'), el('captions', 'layout.itemsCaptions'), el('ask', 'layout.itemsAsk'), UA_FLAG, GLOW],
-  'items-puzzle': [HEADER, el('hero', 'layout.hero'), el('list', 'layout.puzzleList'), el('art', 'layout.itemsArt'), el('piece', 'layout.puzzlePiece'), el('linkBox', 'layout.linkBox'), el('ask', 'layout.itemsAsk'), UA_FLAG, GLOW],
+  'items-puzzle': [HEADER, el('hero', 'layout.hero'), el('list', 'layout.puzzleList'), el('art', 'layout.itemsArt'), el('piece', 'layout.puzzlePiece'), el('ask', 'layout.itemsAsk'), UA_FLAG, GLOW],
   'donation-stats': [
     HEADER,
     el('hero', 'layout.hero'),
@@ -542,7 +536,6 @@ export const TEMPLATE_REMOVABLE_ELEMENTS: Record<TemplateType, RemovableElement[
     el('hero', 'layout.hero'),
     el('progressBar', 'layout.progressBar'),
     el('mainJar', 'layout.mainJar'),
-    el('linkBox', 'layout.linkBox'),
     UA_FLAG,
     GLOW,
   ],
@@ -607,6 +600,10 @@ export const cardsModeOf = (app: { ownJar?: unknown; archivedCards?: unknown; ye
 /** What a card for one of the user's friendly jars can show: there are only the jar's total and goal,
  * no donations, so only these templates (and the footer-less versions of them) make sense. */
 export const OWN_JAR_TEMPLATES: TemplateType[] = ['friendly-jar', 'items-puzzle', 'progress', 'milestone', 'urgency', 'concrete-ask'];
+
+/** What several jars can show when none of them has donations, only amounts (friendly jars compared with
+ * each other). */
+export const AMOUNTS_ONLY_TEMPLATES: TemplateType[] = ['campaigns-chart', 'progress', 'milestone', 'urgency', 'concrete-ask'];
 
 /** The gallery's groups in the order to show them: a friendly jar's own card leads for a jar; a closed
  * project gets «Підсумок» first (and those cards aren't repeated in the other groups). */

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useAppContext } from './context/AppContext'
 import { UploadPage } from './pages/UploadPage'
 import { InsightsPage } from './pages/InsightsPage'
+import { OwnJarInsightsPage } from './pages/OwnJarInsightsPage'
 import { GalleryPage } from './pages/GalleryPage'
 import { ArchivePage } from './pages/ArchivePage'
 import { ExportPage } from './pages/ExportPage'
@@ -82,7 +83,7 @@ function App() {
           ) : (
             <>
               {app.step === 'upload' && <UploadPage />}
-              {app.step === 'insights' && <InsightsPage />}
+              {app.step === 'insights' && (app.ownJar ? <OwnJarInsightsPage jar={app.ownJar} /> : <InsightsPage />)}
               {app.step === 'gallery' && <GalleryPage />}
               {app.step === 'export' && <ExportPage />}
             </>

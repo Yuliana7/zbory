@@ -1,14 +1,15 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import '../../src/i18n';
-import { analyzeCampaigns, buildReport } from '../../src/utils/campaignAnalytics';
+import { analyzeCampaigns, buildReport, datasetsToItems } from '../../src/utils/campaignAnalytics';
 import { ReportCard } from '../../src/components/templates/ReportCard';
 import { CrossCampaignSection } from '../../src/components/insights/CrossCampaignSection';
 import { CumulativeChart } from '../../src/components/insights/CumulativeChart';
 import { normalizeDonations } from '../../src/utils/csvParser';
-import { aggregateDonations } from '../../src/utils/dataAggregator';
+import { aggregateDonations, aggregateWithDays } from '../../src/utils/dataAggregator';
+import { ownJarForCompare, untoldDays, untoldAmount, withRead } from '../../src/utils/ownJars';
 import type { CampaignMeta } from '../../src/utils/campaignStore';
-import type { RawDonation } from '../../src/types';
+import type { OwnJar, RawDonation } from '../../src/types';
 
 const assertEq = (label: string, actual: unknown, expected: unknown) => {
   const ok = actual === expected;
@@ -149,3 +150,49 @@ assertEq('chart solo: no quarters block', soloChart.includes('К2 2026'), false)
 
 // Amount + ₴ must sit inside a nowrap span so the sign can't wrap alone on export
 assertEq('card: hero wrapped in NoWrap', /white-space:nowrap[^>]*>1[\s\u00A0\u202F]?250[\s\u00A0\u202F]*₴/.test(html), true);
+
+// ── Friendly jars among the compared: amounts by day, and jars already inside another one ──
+const noon = (key: string) => new Date(`${key}T12:00:00`).getTime();
+const own = (over: Partial<OwnJar>): OwnJar => ({ id: 'o', name: 'Моя дружня', raised: 900, jarId: 'L', addedAt: noon('2026-07-01'), syncedAt: noon('2026-07-05'), ...over });
+const amountsOnly = own({ history: [{ at: noon('2026-07-01'), raised: 300 }, { at: noon('2026-07-05'), raised: 900 }] });
+const asDataset = ownJarForCompare(amountsOnly, false);
+assertEq('friendly, no donations: by the days its amount changed', JSON.stringify(asDataset.days), JSON.stringify([{ date: '2026-07-01', amount: 300 }, { date: '2026-07-05', amount: 600 }]));
+// nothing refunded: the balance is all of it
+const typedB = jarB.map((r) => ({ ...r, balance: '570.00' }));
+const partly = own({ statement: typedB });
+assertEq('friendly, part typed in: the rest is untold', untoldAmount(partly), 330);
+assertEq('friendly, part typed in: comes to its own amount', analyzeCampaigns(datasetsToItems([ownJarForCompare(partly, false)])).campaigns[0].totalAmount, 900);
+assertEq('friendly, all typed in: nothing untold', ownJarForCompare(own({ raised: 570, statement: typedB }), false).days, undefined);
+
+const A = { id: 'a', name: 'A', rawData: jarA };
+const mixed = analyzeCampaigns(datasetsToItems([A, asDataset]));
+const friendly = mixed.campaigns.find((c) => c.meta.id === 'own:o')!;
+assertEq('compare: friendly jar’s total and days', `${friendly.totalAmount}/${friendly.days}/${friendly.donationCount}/${friendly.medianDonation}`, '900/5/0/0');
+assertEq('compare: friendly jar’s dates', `${friendly.meta.summary.firstDate}..${friendly.meta.summary.lastDate}`, '2026-07-01..2026-07-05');
+assertEq('compare: together = both', mixed.totalAmount, 680 + 900);
+assertEq('compare: only real donations are counted', mixed.totalDonations, 5);
+assertEq('report: friendly amounts are in', buildReport(datasetsToItems([A, asDataset]), { kind: 'all' }).totalAmount, 680 + 900);
+assertEq('report: by the period they came in', buildReport(datasetsToItems([A, asDataset]), { kind: 'quarter', year: 2026, quarter: 3 }).totalAmount, 900);
+
+const fed = datasetsToItems([A, ownJarForCompare(own({ raised: 570, statement: typedB }), true)]);
+assertEq('feeds another: has its own line', analyzeCampaigns(fed).campaigns.length, 2);
+assertEq('feeds another: not added to the total', analyzeCampaigns(fed).totalAmount, 680);
+assertEq('feeds another: not in the quarters or donors', `${analyzeCampaigns(fed).quarters.length}/${analyzeCampaigns(fed).crossDonors.length}`, '1/0');
+assertEq('feeds another: not in the report', buildReport(fed, { kind: 'all' }).totalAmount, 680);
+
+const onlyAmounts = aggregateWithDays([], [], 0, asDataset.days);
+assertEq('amounts only: total with no donations', `${onlyAmounts.totalAmount}/${onlyAmounts.donationCount}/${onlyAmounts.cumulative.length}`, '900/0/2');
+
+// a read that took a while doesn't undo what the user changed meanwhile
+const edited = own({ statement: jarB, mainItemId: 'x', main: { shortId: 'DemoMain1' } });
+const merged = withRead(edited, own({ raised: 1200, closed: true }));
+assertEq('read over an edit: Monobank’s numbers, the user’s changes', `${merged.raised}/${merged.closed}/${merged.statement === jarB}/${merged.mainItemId}/${merged.main?.shortId}`, '1200/true/true/x/DemoMain1');
+
+// ── Part typed in: the rest by the days the app read it ──
+const J = (list: Array<{ date: string; amount: number }>) => JSON.stringify(list);
+const typed = (date: string, amount: string) => [row(`${date} 12:00`, amount, 'Від: Олена Демо', amount)];
+const twoReads = [{ at: noon('2026-07-01'), raised: 300 }, { at: noon('2026-07-05'), raised: 900 }];
+assertEq('untold days: a donation before the first reading comes off it', J(untoldDays(own({ history: twoReads, statement: typed('20.06.2026', '100.00') }))), J([{ date: '2026-07-01', amount: 200 }, { date: '2026-07-05', amount: 600 }]));
+assertEq('untold days: one between readings comes off the second', J(untoldDays(own({ history: twoReads, statement: typed('03.07.2026', '250.00') }))), J([{ date: '2026-07-01', amount: 300 }, { date: '2026-07-05', amount: 350 }]));
+assertEq('untold days: one dated after every reading still comes off', J(untoldDays(own({ history: twoReads, statement: typed('08.07.2026', '700.00') }))), J([{ date: '2026-07-01', amount: 200 }]));
+assertEq('untold days: no readings kept → the day of the last one', J(untoldDays(own({ history: undefined, statement: typed('03.07.2026', '250.00') }))), J([{ date: '2026-07-05', amount: 650 }]));
