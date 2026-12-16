@@ -50,7 +50,9 @@ export function RangeBars({
   const maxOut = Math.max(...rows.map((r) => r.withdrawn), 1);
   const anyOut = rows.some((r) => r.withdrawn > 0);
   const anyUntracked = rows.some((r) => (r.untracked ?? 0) > 0);
-  const best = rows.reduce<DayRow | null>((top, r) => (r.amount > 0 && (!top || r.amount > top.amount) ? r : top), null);
+  // the best day is of donations: an amount read from Monobank can cover many days at once
+  const told = (r: DayRow) => r.amount - (r.untracked ?? 0);
+  const best = rows.reduce<DayRow | null>((top, r) => (told(r) > 0 && (!top || told(r) > told(top)) ? r : top), null);
   const label = (r: DayRow) => barLabel(r, unit);
   return (
     <>
@@ -72,7 +74,7 @@ export function RangeBars({
                 {r.amount > 0 && (
                   <span className="flex flex-col overflow-hidden rounded-t" style={{ height: `${Math.max(2, (r.amount / maxAmount) * 100)}%` }}>
                     {(r.untracked ?? 0) > 0 && (
-                      <span className={`block ${isSelected ? 'bg-indigo-300' : 'bg-indigo-200'}`} style={{ height: `${((r.untracked ?? 0) / r.amount) * 100}%` }} />
+                      <span className={`block ${isSelected ? 'bg-gray-400' : 'bg-gray-300'}`} style={{ height: `${((r.untracked ?? 0) / r.amount) * 100}%` }} />
                     )}
                     <span
                       className={`block flex-1 transition-colors ${isSelected ? 'bg-indigo-700' : r === best ? 'bg-green-500' : 'bg-indigo-400 group-hover:bg-indigo-500'}`}
@@ -96,9 +98,13 @@ export function RangeBars({
       </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
-        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-indigo-400" />{t(`daily.unitBar.${unit}`)}</span>
-        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-green-500" />{t(`daily.unitBest.${unit}`)}</span>
-        {anyUntracked && <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-indigo-200" />{t('daily.untracked')}</span>}
+        {(best || !anyUntracked) && (
+          <>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-indigo-400" />{t(`daily.unitBar.${unit}`)}</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-green-500" />{t(`daily.unitBest.${unit}`)}</span>
+          </>
+        )}
+        {anyUntracked && <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-gray-300" />{t('daily.untracked')}</span>}
         {anyOut && <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-amber-400" />{t('charts.withdrawalDay')}</span>}
       </div>
     </>
@@ -239,7 +245,12 @@ function PeriodPanel({
           <div className="flex items-end gap-px h-20">
             {p.days.map((d) => (
               <div key={d.key} className="flex-1 h-full flex flex-col justify-end" title={`${shortKey(d.key)} — ${fmtUah(d.amount)} ₴`}>
-                {d.amount > 0 && <div className={`rounded-t ${d === p.best ? 'bg-green-500' : 'bg-indigo-400'}`} style={{ height: `${Math.max(4, (d.amount / maxDay) * 100)}%` }} />}
+                {d.amount > 0 && (
+                  <div className="flex flex-col overflow-hidden rounded-t" style={{ height: `${Math.max(4, (d.amount / maxDay) * 100)}%` }}>
+                    {(d.untracked ?? 0) > 0 && <div className="bg-gray-300" style={{ height: `${((d.untracked ?? 0) / d.amount) * 100}%` }} />}
+                    <div className={`flex-1 ${d === p.best ? 'bg-green-500' : 'bg-indigo-400'}`} />
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -288,7 +299,7 @@ function WeekHourMap({ grid }: { grid: number[][] }) {
 export function DailyPage({ aggregates, donations, withdrawals, extra = NO_EXTRA }: DailyPageProps) {
   const { t } = useTranslation('insights');
   const { t: tc } = useTranslation();
-  const { handleTemplateSelect } = useAppContext();
+  const { state, handleTemplateSelect } = useAppContext();
   const first = dayKey(aggregates.firstDate);
   const last = dayKey(aggregates.lastDate);
   const clampFrom = (key: string) => (key < first ? first : key);
@@ -342,7 +353,7 @@ export function DailyPage({ aggregates, donations, withdrawals, extra = NO_EXTRA
       <div className="mb-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatTile label={t('daily.raised')} value={`${fmtUah(summary.amount)} ₴`} note={vs(pct)} />
         <StatTile label={t('daily.count')} value={fmtUah(summary.count)} note={vs(pctCount)} />
-        <StatTile label={t('daily.activeDays')} value={`${summary.activeDays} / ${daysBetween(range.from, range.to)}`} note={t('daily.avgNote', { amount: fmtUah(summary.avg) })} />
+        <StatTile label={t('daily.activeDays')} value={`${summary.activeDays} / ${daysBetween(range.from, range.to)}`} note={summary.count > 0 ? t('daily.avgNote', { amount: fmtUah(summary.avg) }) : undefined} />
         <StatTile label={t('charts.bestDay')} value={summary.best ? `${fmtUah(summary.best.amount)} ₴` : '—'} note={summary.best ? shortKey(summary.best.key) : undefined} />
       </div>
 
@@ -415,11 +426,14 @@ export function DailyPage({ aggregates, donations, withdrawals, extra = NO_EXTRA
         )}
       </div>
 
-      <div className="mb-4"><WeekHourMap grid={grid} /></div>
+      {/* amounts known only by day have no hours, and nothing for the card */}
+      {donations.length > 0 && <div className="mb-4"><WeekHourMap grid={grid} /></div>}
 
-      <button onClick={() => handleTemplateSelect('daily-activity', range)} className="btn-primary w-full sm:w-auto">
-        {t('daily.makeCard')}
-      </button>
+      {!state.app.ownJar && donations.length > 0 && (
+        <button onClick={() => handleTemplateSelect('daily-activity', range)} className="btn-primary w-full sm:w-auto">
+          {t('daily.makeCard')}
+        </button>
+      )}
     </SubPage>
   );
 }

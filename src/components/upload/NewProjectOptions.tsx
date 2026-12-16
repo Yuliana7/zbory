@@ -13,7 +13,7 @@ interface NewProjectOptionsProps {
 }
 
 /** «Додати банку»: every way a jar comes in, each with a line on when to use it. Monobank brings all the
- * user's jars, main and friendly; a file or the table make a main jar; a link adds a friendly jar. */
+ * user's jars, main and friendly; a file, the table and a link are followed by the question which of the two it is. */
 export function NewProjectOptions({ onFileSelect, onMonobankClick, onManualClick, isLoading, onLinkAdded }: NewProjectOptionsProps) {
   const { t } = useTranslation('upload');
   return (

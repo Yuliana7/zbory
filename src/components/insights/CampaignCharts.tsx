@@ -2,9 +2,12 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Aggregates } from '../../types';
 import { formatUkrainianDate } from '../../utils/dataAggregator';
+import type { DayAmount } from '../../utils/dailyBreakdown';
 
 interface CampaignChartsProps {
   aggregates: Aggregates;
+  /** of the money in `aggregates`, what has no donations behind it, by day: its bars are grey */
+  untold?: DayAmount[];
   /** opens the day-by-day page */
   onExpand?: () => void;
 }
@@ -27,9 +30,11 @@ function dateKeyFromDate(d: Date) {
   return `${y}-${m}-${day}`;
 }
 
+const NO_DAYS: DayAmount[] = [];
+
 // ─── Component ───────────────────────────────────────────────────────────────
 
-export function CampaignCharts({ aggregates, onExpand }: CampaignChartsProps) {
+export function CampaignCharts({ aggregates, untold = NO_DAYS, onExpand }: CampaignChartsProps) {
   const { t } = useTranslation(['insights', 'export']);
 
   const {
@@ -75,10 +80,11 @@ export function CampaignCharts({ aggregates, onExpand }: CampaignChartsProps) {
         label: shortDate(key),
         donations: byDate.get(key)?.amount ?? 0,
         withdrawn: wByDay.get(key) ?? 0,
+        untold: untold.reduce((sum, u) => (u.date === key ? sum + u.amount : sum), 0),
       });
     }
     return days;
-  }, [byDate, withdrawals, lastDate, windowDays]);
+  }, [byDate, withdrawals, untold, lastDate, windowDays]);
 
   // ── Withdrawal events (sorted oldest → newest) ────────────────────────────
 
@@ -120,9 +126,12 @@ export function CampaignCharts({ aggregates, onExpand }: CampaignChartsProps) {
       )}
 
       {/* ── Diverging bar chart: donations up / withdrawals down ──────── */}
-      {windowDays > 1 && (() => {
+      {(windowDays > 1 || untold.length > 0) && (() => {
         const maxDonation = Math.max(...dayColumns.map((c) => c.donations), 1);
         const maxWithdrawn = Math.max(...dayColumns.map((c) => c.withdrawn), 1);
+        const anyUntold = dayColumns.some((c) => c.untold > 0);
+        // the best day is of donations: an amount read from Monobank can cover many days at once
+        const best = Math.max(...dayColumns.map((c) => c.donations - c.untold));
         const anyWithdrawal = dayColumns.some((c) => c.withdrawn > 0);
 
         return (
@@ -142,14 +151,18 @@ export function CampaignCharts({ aggregates, onExpand }: CampaignChartsProps) {
             <div className="flex items-end gap-px h-32">
               {dayColumns.map((col) => {
                 const h = Math.max(2, (col.donations / maxDonation) * 100);
-                const isBest = col.donations === maxDonation;
+                const told = col.donations - col.untold;
+                const isBest = told > 0 && told === best;
                 return (
                   <div
                     key={col.dateKey}
-                    className={`flex-1 min-w-0 rounded-t transition-colors ${isBest ? 'bg-green-500' : 'bg-indigo-400 hover:bg-indigo-500'}`}
+                    className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-t"
                     style={{ height: `${h}%` }}
                     title={`${col.label}: ${fmtFull(col.donations)} ₴`}
-                  />
+                  >
+                    {col.untold > 0 && <div className="bg-gray-300" style={{ height: `${(col.untold / col.donations) * 100}%` }} />}
+                    <div className={`flex-1 transition-colors ${isBest ? 'bg-green-500' : 'bg-indigo-400 hover:bg-indigo-500'}`} />
+                  </div>
                 );
               })}
             </div>
@@ -187,8 +200,9 @@ export function CampaignCharts({ aggregates, onExpand }: CampaignChartsProps) {
             )}
 
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-              <Legend color="bg-indigo-400" label={t('charts.donationsBar')} />
-              <Legend color="bg-green-500" label={t('charts.bestDay')} />
+              {(best > 0 || !anyUntold) && <Legend color="bg-indigo-400" label={t('charts.donationsBar')} />}
+              {(best > 0 || !anyUntold) && <Legend color="bg-green-500" label={t('charts.bestDay')} />}
+              {anyUntold && <Legend color="bg-gray-300" label={t('daily.untracked')} />}
               {anyWithdrawal && <Legend color="bg-amber-400" label={t('charts.withdrawalDay')} />}
             </div>
           </div>

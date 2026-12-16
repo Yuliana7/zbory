@@ -4,17 +4,45 @@ import { useAppContext } from '../../context/AppContext';
 import type { RenewAll } from '../../hooks/useRenewAll';
 import { REQUEST_GAP_SECONDS } from '../../utils/monobankApi';
 import { formatWhen } from '../../utils/friendsRefresh';
+import { fmtUah } from '../../utils/friendJars';
 import { RefreshIcon, SpinnerIcon } from '../../icons';
 import { CountdownRing } from '../upload/CountdownRing';
 
 interface TotalRaisedCardProps {
   aggregates: Aggregates;
   duration: number;
+  /** the goal of what is shown: the open project's, or one jar's of several */
+  goal?: number;
   renew: RenewAll;
 }
 
+/** Progress to a goal on the brand gradient; nothing without a goal. */
+export function GoalOnBrand({ raised, goal }: { raised: number; goal?: number }) {
+  const { t } = useTranslation('insights');
+  if (!goal || goal <= 0) return null;
+  const left = Math.max(0, goal - raised);
+  return (
+    <div className="mt-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        {left > 0 ? (
+          <p className="text-sm text-indigo-100">
+            {t('goalLeft.label')} <span className="text-lg font-bold text-white whitespace-nowrap">{fmtUah(left)} ₴</span>
+          </p>
+        ) : (
+          <p className="text-sm font-semibold text-white">{t('goalLeft.reached')} 🎉</p>
+        )}
+        <p className="text-xs text-indigo-200 whitespace-nowrap">{t('goalLeft.of', { pct: Math.floor((raised / goal) * 100), goal: fmtUah(goal) })}</p>
+      </div>
+      <div className="mt-1.5 h-1.5 rounded-full bg-[#ffffff]/20 overflow-hidden">
+        {/* exact white: bg-white turns dark with the theme, and this card is dark in both */}
+        <div className="h-full rounded-full bg-[#ffffff]" style={{ width: `${Math.min(1, raised / goal) * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
 /** The headline total and the page's one renew button: it brings the main jar and the helper jars up to date together. */
-export function TotalRaisedCard({ aggregates, duration, renew }: TotalRaisedCardProps) {
+export function TotalRaisedCard({ aggregates, duration, goal, renew }: TotalRaisedCardProps) {
   const { t } = useTranslation('insights');
   const { t: tUpload } = useTranslation('upload');
   const { state } = useAppContext();
@@ -22,9 +50,6 @@ export function TotalRaisedCard({ aggregates, duration, renew }: TotalRaisedCard
   const waiting = renew.statementProgress?.waitSeconds ?? 0;
   // balance + withdrawn, as worked out by the aggregator — plus, for a year of the archive, its friendly jars with no statement
   const raised = aggregates.totalAmount;
-  const fmt = (n: number) => new Intl.NumberFormat('uk-UA').format(Math.round(n));
-  const goal = app.goal && app.goal > 0 ? app.goal : null;
-  const left = goal ? Math.max(0, goal - raised) : 0;
 
   return (
     <div className="bg-brand rounded-2xl p-6 text-white">
@@ -42,29 +67,16 @@ export function TotalRaisedCard({ aggregates, duration, renew }: TotalRaisedCard
         )}
       </div>
       <p className="text-4xl font-bold tracking-tight">
-        {fmt(raised)} ₴
+        {fmtUah(raised)} ₴
       </p>
-      <p className="mt-2 text-indigo-200 text-sm">
-        {t('donationsCount', { count: aggregates.donationCount })} {t('duration', { count: duration })} 💙💛
-      </p>
-
-      {goal && (
-        <div className="mt-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            {left > 0 ? (
-              <p className="text-sm text-indigo-100">
-                {t('goalLeft.label')} <span className="text-lg font-bold text-white whitespace-nowrap">{fmt(left)} ₴</span>
-              </p>
-            ) : (
-              <p className="text-sm font-semibold text-white">{t('goalLeft.reached')} 🎉</p>
-            )}
-            <p className="text-xs text-indigo-200 whitespace-nowrap">{t('goalLeft.of', { pct: Math.floor((raised / goal) * 100), goal: fmt(goal) })}</p>
-          </div>
-          <div className="mt-1.5 h-1.5 rounded-full bg-white/20 overflow-hidden">
-            <div className="h-full rounded-full bg-white" style={{ width: `${Math.min(1, raised / goal) * 100}%` }} />
-          </div>
-        </div>
+      {/* a friendly jar known only by its amount has no donations to count */}
+      {aggregates.donationCount > 0 && (
+        <p className="mt-2 text-indigo-200 text-sm">
+          {t('donationsCount', { count: aggregates.donationCount })} {t('duration', { count: duration })} 💙💛
+        </p>
       )}
+
+      <GoalOnBrand raised={raised} goal={goal} />
 
       {(renew.mainLinked || renew.running) && (
         <div className="mt-3 pt-3 border-t border-white/15 text-xs text-indigo-100" aria-live="polite">

@@ -72,7 +72,7 @@ html = renderToStaticMarkup(<UrgencyCard aggregates={aggregates} goal={10000} fo
 check('Urgency: no 🔥 CTA', !html.includes('Підтримай прямо зараз'));
 check('Urgency: no link box when URL empty', !html.includes('🔗'));
 html = renderToStaticMarkup(<UrgencyCard aggregates={aggregates} goal={10000} format="post" textOverrides={{ linkUrl: 'send.monobank.ua/jar/abc' }} />);
-check('Urgency: link box with URL', html.includes('🔗') && html.includes('send.monobank.ua/jar/abc'));
+check('Urgency: no jar link on the card, even one saved earlier', !html.includes('🔗') && !html.includes('send.monobank.ua'));
 
 // ── FundsFlow ──
 html = renderToStaticMarkup(<FundsFlowCard aggregates={aggregates} format="post" textOverrides={{ dateRange: 'ІНШІ ДАТИ', currencyLabel: 'грн' }} />);

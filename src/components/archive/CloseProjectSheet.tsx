@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../../context/AppContext';
 import type { RenewAll } from '../../hooks/useRenewAll';
 import type { OwnJar } from '../../types';
-import { archiveCampaign } from '../../utils/campaignStore';
+import { archiveCampaign, shareIdOf } from '../../utils/campaignStore';
 import { listOwnJars, setOwnJarArchived } from '../../utils/ownJars';
 import { closedAtOf, dayOf, ownJarsFeeding } from '../../utils/archive';
 import { fmtUah } from '../../utils/friendJars';
@@ -22,6 +22,7 @@ export function CloseProjectSheet({ renew, onCancel }: { renew: RenewAll; onCanc
   const [refresh, setRefresh] = useState(renew.available);
   const [withOwn, setWithOwn] = useState(true);
   const [own, setOwn] = useState<OwnJar[]>([]);
+  const shareId = shareIdOf(app);
   const [phase, setPhase] = useState<Phase>('confirm');
   // with no goal set, «Мій рік» can still count it among the goals reached if the user says
   const [goalReached, setGoalReached] = useState<boolean | undefined>(undefined);
@@ -30,9 +31,9 @@ export function CloseProjectSheet({ renew, onCancel }: { renew: RenewAll; onCanc
 
   useEffect(() => {
     listOwnJars()
-      .then((jars) => setOwn(ownJarsFeeding(jars, app.monobankJar?.shortId)))
+      .then((jars) => setOwn(ownJarsFeeding(jars, shareId)))
       .catch(() => setOwn([]));
-  }, [app.monobankJar?.shortId]);
+  }, [shareId]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && phase === 'confirm' && onCancel();

@@ -1,18 +1,32 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ManualRow } from '../../types';
 import { computeBalances, sortChronologically } from '../../utils/csvExporter';
+import { fmtUah } from '../../utils/friendJars';
 import { generateId } from '../../utils/id';
 import { ArrowLeftIcon, ArrowRightIcon, PlusIcon, WarningIcon, XIcon } from '../../icons';
 import { ScrollX } from '../ScrollX';
 
 const ROWS_PER_PAGE = 10;
 
+type Column = 'date' | 'time' | 'name' | 'amount' | 'balance' | 'comment';
+const ALL_COLUMNS: Column[] = ['date', 'time', 'name', 'amount', 'balance', 'comment'];
+// the day and the amount fit a phone's width side by side
+const DAY_COLUMNS: Column[] = ['date', 'amount', 'name', 'comment'];
+
 interface ManualEntryEditorProps {
   onProceed: (rows: ManualRow[]) => void;
   onCancel?: () => void;
   initialRows?: ManualRow[];
   isLoading?: boolean;
+  /** only the day, the amount, a name and a comment: no time or balance */
+  byDay?: boolean;
+  /** what the jar holds, UAH: shows how much of it the rows cover, and can add a row for the rest */
+  target?: number;
+  /** a table with no rows can be submitted */
+  allowEmpty?: boolean;
+  subtitle?: string;
+  proceedLabel?: string;
 }
 
 interface RowErrors {
@@ -62,8 +76,10 @@ function getPageWindow(current: number, total: number): (number | '...')[] {
   return result;
 }
 
-export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading = false }: ManualEntryEditorProps) {
+export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading = false, byDay = false, target, allowEmpty = false, subtitle, proceedLabel }: ManualEntryEditorProps) {
   const { t } = useTranslation('manual');
+  const { t: tUpload } = useTranslation('upload');
+  const columns = byDay ? DAY_COLUMNS : ALL_COLUMNS;
   const [rows, setRows] = useState<ManualRow[]>(() => initialRows ?? [createRow()]);
   const [errors, setErrors] = useState<Record<string, RowErrors>>({});
   const [globalError, setGlobalError] = useState<string | null>(null);
@@ -167,6 +183,18 @@ export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading 
     });
   }, []);
 
+  // how much of the jar's amount the rows cover
+  const entered = rows.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+  const rest = target === undefined ? 0 : Math.round((target - entered) * 100) / 100;
+  /** One row for what isn't entered yet. Its day is left for the user: the app doesn't know it. */
+  const addRest = () => {
+    const last = rows[rows.length - 1];
+    const amount = String(rest);
+    const next = last && !last.date && !last.amount ? rows.map((r) => (r === last ? { ...r, amount } : r)) : [...rows, { ...createRow(), amount }];
+    setRows(next);
+    setCurrentPage(Math.ceil(next.length / ROWS_PER_PAGE));
+  };
+
   const removeRow = useCallback((id: string) => {
     setRows((prev) => {
       const next = prev.filter((r) => r.id !== id);
@@ -182,6 +210,7 @@ export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading 
 
   const validate = (): boolean => {
     if (rows.length === 0) {
+      if (allowEmpty) return true;
       setGlobalError(t('validation.noRows'));
       return false;
     }
@@ -223,8 +252,24 @@ export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading 
   return (
     <div className="max-w-6xl mx-auto">
       <p className="text-gray-500 text-sm mb-6 text-center">
-        {onCancel ? t('editSubtitle') : t('subtitle')}
+        {subtitle ?? (onCancel ? t('editSubtitle') : t('subtitle'))}
       </p>
+
+      {target !== undefined && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+          <div aria-live="polite">
+            <p>{tUpload('donations.total', { target: fmtUah(target), entered: fmtUah(entered) })}</p>
+            <p className="font-semibold">
+              {rest === 0 ? tUpload('donations.match') : rest > 0 ? tUpload('donations.left', { amount: fmtUah(rest) }) : tUpload('donations.over', { amount: fmtUah(-rest) })}
+            </p>
+          </div>
+          {rest > 0 && entered > 0 && (
+            <button onClick={addRest} className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100 transition-colors">
+              {tUpload('donations.addRest')}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Error navigation bar */}
       {errorIndices.length > 0 && (
@@ -281,7 +326,7 @@ export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading 
         <table className="min-w-full">
           <thead>
             <tr className="bg-gray-50 border-b border-gray-200">
-              {(['date', 'time', 'name', 'amount', 'balance', 'comment'] as const).map((col) => (
+              {columns.map((col) => (
                 <th
                   key={col}
                   className="px-3 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap"
@@ -295,7 +340,7 @@ export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading 
           <tbody className="divide-y divide-gray-100">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} className="py-16 text-center text-gray-400">
+                <td colSpan={columns.length + 1} className="py-16 text-center text-gray-400">
                   <p className="font-medium text-sm">{t('empty.title')}</p>
                   <p className="text-xs mt-1">{t('empty.description')}</p>
                 </td>
@@ -304,10 +349,9 @@ export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading 
             {rows.slice((safePage - 1) * ROWS_PER_PAGE, safePage * ROWS_PER_PAGE).map((row) => {
               const rowErrors = errors[row.id] || {};
               const hasRowError = Object.keys(rowErrors).length > 0;
-              return (
-                <tr key={row.id} className={`transition-colors ${hasRowError ? 'bg-red-50/40' : 'hover:bg-gray-50'}`}>
-                  {/* Date */}
-                  <td className="px-3 py-2 align-top">
+              const cells: Record<Column, ReactNode> = {
+                date: (
+                  <td key="date" className="px-3 py-2 align-top">
                     <input
                       type="date"
                       value={row.date}
@@ -318,8 +362,9 @@ export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading 
                     />
                     {rowErrors.date && <p className="text-xs text-red-500 mt-0.5">{rowErrors.date}</p>}
                   </td>
-                  {/* Time */}
-                  <td className="px-3 py-2 align-top">
+                ),
+                time: (
+                  <td key="time" className="px-3 py-2 align-top">
                     <input
                       type="time"
                       value={row.time}
@@ -327,20 +372,20 @@ export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading 
                       className="w-28 px-2 py-1.5 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
                     />
                   </td>
-                  {/* Name */}
-                  <td className="px-3 py-2 align-top">
+                ),
+                name: (
+                  <td key="name" className="px-3 py-2 align-top">
                     <input
                       type="text"
                       value={row.name}
                       onChange={(e) => updateRow(row.id, 'name', e.target.value)}
                       placeholder={t('placeholders.name')}
-                      className={`w-44 px-2 py-1.5 text-base sm:text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors ${
-                        'border-gray-300'
-                      }`}
+                      className="w-44 px-2 py-1.5 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
                     />
                   </td>
-                  {/* Amount */}
-                  <td className="px-3 py-2 align-top">
+                ),
+                amount: (
+                  <td key="amount" className="px-3 py-2 align-top">
                     <input
                       type="text"
                       inputMode="decimal"
@@ -356,8 +401,10 @@ export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading 
                     />
                     {rowErrors.amount && <p className="text-xs text-red-500 mt-0.5">{rowErrors.amount}</p>}
                   </td>
-                  {/* Balance — auto-computed, user may override */}
-                  <td className="px-3 py-2 align-top">
+                ),
+                // auto-computed, the user may override it
+                balance: (
+                  <td key="balance" className="px-3 py-2 align-top">
                     <input
                       type="text"
                       inputMode="decimal"
@@ -376,8 +423,9 @@ export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading 
                       }`}
                     />
                   </td>
-                  {/* Comment */}
-                  <td className="px-3 py-2 align-top">
+                ),
+                comment: (
+                  <td key="comment" className="px-3 py-2 align-top">
                     <input
                       type="text"
                       value={row.comment}
@@ -386,6 +434,11 @@ export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading 
                       className="w-44 px-2 py-1.5 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
                     />
                   </td>
+                ),
+              };
+              return (
+                <tr key={row.id} className={`transition-colors ${hasRowError ? 'bg-red-50/40' : 'hover:bg-gray-50'}`}>
+                  {columns.map((col) => cells[col])}
                   {/* Delete */}
                   <td className="px-3 py-2 align-top">
                     <button
@@ -503,7 +556,7 @@ export function ManualEntryEditor({ onProceed, onCancel, initialRows, isLoading 
           disabled={isLoading}
           className="px-6 py-3 bg-indigo-600 text-white rounded-xl font-medium hover:bg-indigo-700 transition-colors text-sm disabled:opacity-50"
         >
-          {t('proceed')}
+          {proceedLabel ?? t('proceed')}
         </button>
       </div>
     </div>

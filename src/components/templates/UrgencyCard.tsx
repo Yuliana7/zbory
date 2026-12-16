@@ -124,32 +124,6 @@ export const UrgencyCard = forwardRef<HTMLDivElement, UrgencyCardProps>(
             )}
           </div>
           )}
-
-          {/* Jar link — rendered only when the volunteer pasted a URL */}
-          {!hidden.has('linkBox') && textOverrides.linkUrl?.trim() && (
-            <div
-              data-element="linkBox"
-              style={{
-                background: p.cardBg,
-                border: `1px solid ${p.cardBorder}`,
-                borderRadius: 24,
-                padding: '36px 48px',
-                textAlign: 'center',
-              }}
-            >
-              <div
-                style={{
-                  fontSize: fz(36),
-                  fontWeight: 800,
-                  color: p.primary,
-                  lineHeight: 1.2,
-                  overflowWrap: 'break-word',
-                }}
-              >
-                🔗 {textOverrides.linkUrl.trim()}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Footer */}

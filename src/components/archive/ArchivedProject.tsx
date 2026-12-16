@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../../context/AppContext';
 import type { FriendJar, Raffle, RawDonation } from '../../types';
-import { buildProjectBackup, deleteCampaign, getCampaignMeta, listCampaigns, loadCampaignData, renameCampaign, unarchiveCampaign, type CampaignMeta } from '../../utils/campaignStore';
+import { buildProjectBackup, deleteCampaign, getCampaignMeta, listCampaigns, loadCampaignData, renameCampaign, shareIdOf, unarchiveCampaign, type CampaignMeta } from '../../utils/campaignStore';
 import { normalizeDonations } from '../../utils/csvParser';
 import { aggregateDonations } from '../../utils/dataAggregator';
 import { downloadCSV, manualRowsToCSVString, rawDonationsToManualRows } from '../../utils/csvExporter';
@@ -16,6 +16,8 @@ import { GoalStatusPill } from './GoalStatusPill';
 import { EditableTitle } from './EditableTitle';
 import { statementDays } from '../../utils/archiveStats';
 import { CopyJarLink } from '../insights/friendsShared';
+import { isSurelyMain, projectToOwnJar, type JarKind } from '../../utils/jarKind';
+import { ReturnSheet } from './ReturnSheet';
 import { ArrowLeftIcon, CalendarIcon, DownloadIcon, ImageIcon, LockIcon } from '../../icons';
 
 interface Loaded {
@@ -23,6 +25,8 @@ interface Loaded {
   rawData: RawDonation[];
   friends: FriendJar[];
   raffles: Raffle[];
+  /** it can only be a main jar, so going back to active doesn't ask */
+  surelyMain: boolean;
 }
 
 const FRIENDS_SHOWN = 5;
@@ -36,12 +40,13 @@ export function ArchivedProject({ id }: { id: string }) {
   const { t: tInsights } = useTranslation('insights');
   const { dispatch, handleLoadCampaign } = useAppContext();
   const [loaded, setLoaded] = useState<Loaded | null | 'error'>(null);
+  const [returning, setReturning] = useState(false);
   const [allFriends, setAllFriends] = useState(false);
   const [archived, setArchived] = useState<CampaignMeta[]>([]);
 
   useEffect(() => {
     Promise.all([getCampaignMeta(id), loadCampaignData(id)])
-      .then(([meta, data]) => setLoaded(meta && data ? { meta, rawData: data.rawData, friends: data.friends, raffles: data.raffles } : 'error'))
+      .then(async ([meta, data]) => setLoaded(meta && data ? { meta, rawData: data.rawData, friends: data.friends, raffles: data.raffles, surelyMain: await isSurelyMain(meta) } : 'error'))
       .catch(() => setLoaded('error'));
     // the other closed projects, to compare with
     listCampaigns().then((all) => setArchived(all.filter(isArchived))).catch(() => setArchived([]));
@@ -76,6 +81,7 @@ export function ArchivedProject({ id }: { id: string }) {
   const friendStats = computeFriendStats(friends, total);
   const topRaised = Math.max(1, ...ranked.map((f) => f.raised));
   const stem = fileStem(meta.name);
+  const shareId = shareIdOf(meta);
 
 
   const downloads = [
@@ -107,9 +113,10 @@ export function ArchivedProject({ id }: { id: string }) {
     back();
   };
 
-  const unarchive = async () => {
-    if (!window.confirm(t('page.unarchiveConfirm', { name: meta.name }))) return;
-    if (await unarchiveCampaign(id)) dispatch({ type: 'SECTION_CHANGED', payload: 'active' });
+  // back to the list it belongs to: filed as a project by mistake, it can return as a friendly jar
+  const unarchive = async (kind: JarKind) => {
+    if (!(await (kind === 'main' ? unarchiveCampaign(id) : projectToOwnJar(meta)))) throw new Error('not returned');
+    dispatch({ type: 'SECTION_CHANGED', payload: 'active' });
   };
 
   const card = 'rounded-2xl border border-gray-200 bg-white shadow-sm';
@@ -245,14 +252,16 @@ export function ArchivedProject({ id }: { id: string }) {
       </button>
 
       <div className="flex flex-col items-center gap-1 pt-1">
-        {meta.monobankJar?.shortId && <CopyJarLink shortId={meta.monobankJar.shortId} />}
-        <button onClick={() => void unarchive()} className="px-2 py-2 text-sm font-medium text-gray-600 underline hover:text-gray-900">
+        {shareId && <CopyJarLink shortId={shareId} />}
+        <button onClick={() => setReturning(true)} className="px-2 py-2 text-sm font-medium text-gray-600 underline hover:text-gray-900">
           {t('page.unarchive')}
         </button>
         <button onClick={() => void remove()} className="px-2 py-2 text-sm font-medium text-red-600 underline hover:text-red-800">
           {t('page.delete')}
         </button>
       </div>
+
+      {returning && <ReturnSheet name={meta.name} kind="main" fixed={loaded.surelyMain} onConfirm={unarchive} onCancel={() => setReturning(false)} />}
     </div>
   );
 }

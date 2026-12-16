@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Insight, Aggregates, CommentInsights, RepeatDonor, CampaignDataset, FriendJar } from '../../types';
 import { useAppContext } from '../../context/AppContext';
 import type { RenewAll } from '../../hooks/useRenewAll';
 import { formatCurrency } from '../../utils/dataAggregator';
+import type { DayAmount } from '../../utils/dailyBreakdown';
 import { CampaignCharts } from './CampaignCharts';
 import { CumulativeChart } from './CumulativeChart';
 import { FriendsChart } from './FriendsChart';
@@ -19,13 +21,20 @@ interface InsightsPanelProps {
   campaignDatasets?: CampaignDataset[] | null;
   // Helper jars of the main campaign — shown under the hero total; omit for a per-jar view
   friends?: FriendJar[];
-  renew: RenewAll;
+  /** renews the open project; not needed with a `hero` of one's own */
+  renew?: RenewAll;
+  /** the goal the total is shown against */
+  goal?: number;
+  /** what stands in for the total card, and anything that goes right under it (a friendly jar's page) */
+  hero?: ReactNode;
+  /** money in the totals with no donations behind it, by day */
+  untold?: DayAmount[];
   /** leave out the insight cards (typical donation, best day, time of day, duration): a year of the
    * archive, whose friendly jars may have no donations behind their money */
   hideInsightCards?: boolean;
 }
 
-export function InsightsPanel({ insights, aggregates, commentInsights, campaignDatasets, friends, renew, hideInsightCards }: InsightsPanelProps) {
+export function InsightsPanel({ insights, aggregates, commentInsights, campaignDatasets, friends, renew, goal, hero, untold, hideInsightCards }: InsightsPanelProps) {
   const { t } = useTranslation('insights');
 
   const msPerDay = 1000 * 60 * 60 * 24;
@@ -41,7 +50,7 @@ export function InsightsPanel({ insights, aggregates, commentInsights, campaignD
   );
   const duration = Math.round((lastDay.getTime() - firstDay.getTime()) / msPerDay) + 1;
 
-  const { handleTemplateSelect, dispatch } = useAppContext();
+  const { state, handleTemplateSelect, dispatch } = useAppContext();
   const hasAudience = !!commentInsights && (commentInsights.hasEnoughComments || commentInsights.topDonorsBySum.length > 0);
   // How much of the jar the loyal and the biggest donors carry: the people behind the total
   const sumOf = (list: RepeatDonor[]) => list.reduce((sum, d) => sum + d.totalAmount, 0);
@@ -52,9 +61,9 @@ export function InsightsPanel({ insights, aggregates, commentInsights, campaignD
       {/* Left column: hero, charts, insight cards */}
       <div className="space-y-4">
         {/* Hero stat */}
-        <TotalRaisedCard aggregates={aggregates} duration={duration} renew={renew} />
+        {hero ?? (renew && <TotalRaisedCard aggregates={aggregates} duration={duration} goal={goal} renew={renew} />)}
 
-        {friends && <FriendsChart friends={friends} totalAmount={aggregates.totalAmount} renew={renew} />}
+        {friends && renew && <FriendsChart friends={friends} totalAmount={aggregates.totalAmount} renew={renew} />}
 
         {friends && !campaignDatasets && <ItemsCard />}
         {friends && !campaignDatasets && <RafflesCard />}
@@ -66,7 +75,7 @@ export function InsightsPanel({ insights, aggregates, commentInsights, campaignD
         )}
 
         {/* Charts section */}
-        <CampaignCharts aggregates={aggregates} onExpand={() => dispatch({ type: 'INSIGHTS_VIEW', payload: 'daily' })} />
+        <CampaignCharts aggregates={aggregates} untold={untold} onExpand={() => dispatch({ type: 'INSIGHTS_VIEW', payload: 'daily' })} />
 
         {/* Regular insight cards */}
         {!hideInsightCards && insights.slice(1).map((insight, i) => (
@@ -129,14 +138,15 @@ export function InsightsPanel({ insights, aggregates, commentInsights, campaignD
                       </li>
                     )}
                   </ul>
-                  <button
+                  {/* a friendly jar's cards are made from its amount and goal: there is no donors card */}
+                  {!state.app.ownJar && <button
                     onClick={() => handleTemplateSelect('top-donors-count')}
                     className="mt-3 flex items-center gap-1.5 px-3 py-2 bg-white border border-amber-200 rounded-xl text-sm font-medium
                                text-gray-800 shadow-sm hover:border-amber-400 hover:shadow transition-all"
                   >
                     {t('audience.thank')}
                     <span className="text-amber-500 font-semibold">→</span>
-                  </button>
+                  </button>}
                 </div>
               )}
 

@@ -8,7 +8,7 @@ import { RenewTokenSheet } from '../components/insights/RenewTokenSheet';
 import { useRenewAll } from '../hooks/useRenewAll';
 import { CrossCampaignSection } from '../components/insights/CrossCampaignSection';
 import { normalizeDonations } from '../utils/csvParser';
-import { aggregateDonations } from '../utils/dataAggregator';
+import { aggregateWithDays } from '../utils/dataAggregator';
 import { generateInsights } from '../utils/insightGenerator';
 import { analyzeComments, attachCampaignCounts } from '../utils/commentAnalyzer';
 import { rawDonationsToManualRows } from '../utils/csvExporter';
@@ -44,13 +44,21 @@ export function InsightsPage() {
     const ds = datasets.find((d) => d.id === viewId);
     if (!ds) return null;
     const { donations, withdrawals, currentBalance } = normalizeDonations(ds.rawData);
-    const aggregates = aggregateDonations(donations, withdrawals, currentBalance);
-    return { aggregates, donations, withdrawals, insights: generateInsights(aggregates, t), commentInsights: analyzeComments(donations) };
+    const aggregates = aggregateWithDays(donations, withdrawals, currentBalance, ds.days);
+    return { dataset: ds, aggregates, donations, withdrawals, insights: generateInsights(aggregates, t), commentInsights: analyzeComments(donations) };
   }, [datasets, viewId, t]);
 
   const isMerged = !perJar;
   // a year of the archive: its friendly jars with no statement, day by day from the app's own readings
   const yearExtra = useMemo(() => app.yearRecap?.unstated.flatMap((j) => j.days) ?? [], [app.yearRecap]);
+  // the same for friendly jars compared with others, except those already in the jar they feed
+  const counted = useMemo(() => datasets?.filter((d) => !d.feeds) ?? [], [datasets]);
+  const comparedExtra = useMemo(() => counted.flatMap((d) => d.days ?? []), [counted]);
+  const untold = perJar ? perJar.dataset.days : app.yearRecap ? yearExtra : comparedExtra;
+  // money without donations behind it says nothing about a typical donation or the best day
+  const hasUntold = perJar ? !!perJar.dataset.days : comparedExtra.length > 0;
+  const onlyAmounts = datasets?.filter((d) => d.days && d.rawData.length === 0) ?? [];
+  const feeding = datasets?.filter((d) => d.feeds) ?? [];
 
   // Merged multi-jar view: enrich the repeat/top-donor lists with how many
   // of the loaded statements each identity actually donated in — lost once
@@ -59,10 +67,10 @@ export function InsightsPage() {
     if (!isMerged || !datasets || datasets.length < 2 || !app.commentInsights) return app.commentInsights;
     return {
       ...app.commentInsights,
-      repeatDonors: attachCampaignCounts(app.commentInsights.repeatDonors, datasets),
-      topDonorsBySum: attachCampaignCounts(app.commentInsights.topDonorsBySum, datasets),
+      repeatDonors: attachCampaignCounts(app.commentInsights.repeatDonors, counted),
+      topDonorsBySum: attachCampaignCounts(app.commentInsights.topDonorsBySum, counted),
     };
-  }, [isMerged, datasets, app.commentInsights]);
+  }, [isMerged, datasets, counted, app.commentInsights]);
 
   const invalidRows = useMemo(
     () =>
@@ -100,7 +108,7 @@ export function InsightsPage() {
         aggregates={perJar?.aggregates ?? app.aggregates}
         donations={perJar?.donations ?? app.donations ?? []}
         withdrawals={perJar?.withdrawals ?? app.withdrawals ?? []}
-        extra={perJar ? undefined : yearExtra}
+        extra={untold}
       />
     );
   }
@@ -152,6 +160,12 @@ export function InsightsPage() {
           {tA('yearInsights.unstated', { count: year.unstated.length, amount: new Intl.NumberFormat('uk-UA').format(Math.round(unstatedTotal)) })}
         </p>
       )}
+      {!year && isMerged && onlyAmounts.length + feeding.length > 0 && (
+        <div role="status" className="mb-4 space-y-1 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+          {onlyAmounts.length > 0 && <p>{tC('compare.onlyAmounts', { names: onlyAmounts.map((d) => `«${d.name}»`).join(', ') })}</p>}
+          {feeding.length > 0 && <p>{tC('compare.feeds', { names: feeding.map((d) => `«${d.name}»`).join(', ') })}</p>}
+        </div>
+      )}
       {app.lastMerge && <MergeBanner merge={app.lastMerge} />}
       <RenewReportCard renew={renew} />
       {/* one saved project that reached its goal: offer to close it */}
@@ -178,7 +192,9 @@ export function InsightsPage() {
         campaignDatasets={isMerged ? datasets : null}
         friends={isMerged && !year ? (app.friends ?? []) : undefined}
         renew={renew}
-        hideInsightCards={!!year && isMerged}
+        untold={untold}
+        goal={perJar ? perJar.dataset.goal : app.goal}
+        hideInsightCards={(!!year && isMerged) || hasUntold}
       />
       {tokenSheet}
       {closing && <CloseProjectSheet renew={renew} onCancel={() => setClosing(false)} />}

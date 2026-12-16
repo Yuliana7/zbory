@@ -128,25 +128,6 @@ export const ConcreteAskCard = forwardRef<HTMLDivElement, ConcreteAskCardProps>(
               </div>
             </div>
           )}
-
-          {/* Jar link */}
-          {!hidden.has('linkBox') && textOverrides.linkUrl?.trim() && (
-            <div
-              data-element="linkBox"
-              style={{
-                marginTop: 40,
-                background: p.cardBg,
-                border: `1px solid ${p.cardBorder}`,
-                borderRadius: 24,
-                padding: '32px 44px',
-                textAlign: 'center',
-              }}
-            >
-              <div style={{ fontSize: fz(34), fontWeight: 800, color: p.primary, lineHeight: 1.2, overflowWrap: 'break-word' }}>
-                🔗 {textOverrides.linkUrl.trim()}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Footer */}

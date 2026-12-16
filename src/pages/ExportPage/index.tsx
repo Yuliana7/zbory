@@ -6,7 +6,7 @@ import { useAppContext } from '../../context/AppContext';
 import type { TemplateType, Aggregates, CommentInsights, CardState } from '../../types';
 import type { SelectedComment } from '../../components/templates/CommentsCard';
 import { analyzeCampaigns, datasetsToItems } from '../../utils/campaignAnalytics';
-import { exportToPNG } from '../../utils/exportPNG';
+import { exportToPNG, renderToPNGFile } from '../../utils/exportPNG';
 import { formatUkrainianDate } from '../../utils/dataAggregator';
 import { getPersonalComments } from '../../utils/commentAnalyzer';
 import { type Format, FORMAT_DIMS, toDateInput, filterAggregates, donationsInRange } from '../../utils/exportStack';
@@ -14,6 +14,7 @@ import { useCardStack } from './hooks/useCardStack';
 import { PREVIEW_MIN_SCALE, PREVIEW_PAD, PREVIEW_PAD_MIN, useCollapsingPreview } from './hooks/useCollapsingPreview';
 import { useZipExport } from './hooks/useZipExport';
 import {
+  AMOUNTS_ONLY_TEMPLATES,
   TEMPLATE_TEXT_FIELDS,
   TEMPLATE_SUPPORTS_DATE_RANGE,
   TEMPLATE_REQUIRES_GOAL,
@@ -32,7 +33,8 @@ import {
   TrashIcon,
 } from '../../icons';
 import { CardCanvas } from './CardCanvas';
-import { ownJarLink } from '../../utils/ownJars';
+import { ShareActions } from './ShareActions';
+import { shareIdOf } from '../../utils/campaignStore';
 import { ToggleRow } from './shared';
 import { FormatPanel } from './panels/FormatPanel';
 import { BackgroundPanel } from './panels/BackgroundPanel';
@@ -236,21 +238,28 @@ function ExportPageInner() {
     (key: string): string => {
       if (templateId === 'archive-year' && app.yearRecap) return t(`templates:archive-year.${key}`, { year: app.yearRecap.year });
       if (key === 'title' && app.activeCampaignName) return app.activeCampaignName;
-      if (key === 'linkUrl' && app.ownJar?.shortId) return ownJarLink(app.ownJar.shortId);
       if (key === 'achievedLabel' && templateId === 'milestone') return t(`templates:milestone.${milestoneAchievedKey}`);
       if (key === 'dateRange') return `${formatUkrainianDate(filteredAggregates.firstDate)} — ${formatUkrainianDate(filteredAggregates.lastDate)}`;
       return t(`templates:${templateId}.${key}`);
     },
-    [app.activeCampaignName, app.ownJar, app.yearRecap, templateId, milestoneAchievedKey, filteredAggregates, t],
+    [app.activeCampaignName, app.yearRecap, templateId, milestoneAchievedKey, filteredAggregates, t],
   );
+
+  const cardFileName = () => `zbory-${templateId}-${card.format}-${Date.now()}.png`;
+
+  const renderForShare = async () => {
+    const el = exportRef.current ?? templateRef.current;
+    return el ? renderToPNGFile(el, cardFileName(), dims.width, dims.height) : null;
+  };
+  // everything the user can change about the card in this editor
+  const cardVersion = useMemo(() => ({ card, style, goal, showSafeZones }), [card, style, goal, showSafeZones]);
 
   const handleExport = async () => {
     const exportEl = exportRef.current ?? templateRef.current;
     if (!exportEl) return;
     setIsExporting(true);
     try {
-      const filename = `zbory-${templateId}-${card.format}-${Date.now()}.png`;
-      await exportToPNG(exportEl, filename, dims.width, dims.height);
+      await exportToPNG(exportEl, cardFileName(), dims.width, dims.height);
     } catch (err) {
       console.error('Export failed:', err);
     } finally {
@@ -267,11 +276,13 @@ function ExportPageInner() {
   const hasFriends = (app.friends ?? []).some((f) => f.raised > 0);
   const hasClosedFriends = (app.friends ?? []).some((f) => f.closed && f.raised > 0);
   const mode = cardsModeOf(app);
+  const noDonations = app.aggregates?.donationCount === 0;
   const addableGroups = useMemo(() => {
     const available = (id: TemplateType) => {
       if (!offeredFor(id, mode)) return false;
       if (id === 'items-puzzle') return !!app.ownJar && ownJarPart(app.ownJar) !== null;
       if (app.ownJar) return true;
+      if (crossItems != null && noDonations && !AMOUNTS_ONLY_TEMPLATES.includes(id)) return false;
       if (id === 'items-progress') return crossItems == null && itemsAvailable(app.items, app.goal);
       if (id === 'emoji-cloud') return (commentInsights?.topEmojis.length ?? 0) > 0;
       if (id === 'comments') return personalComments.length > 0;
@@ -285,7 +296,7 @@ function ExportPageInner() {
     return groupsFor(mode).map((g) => ({ ...g, ids: g.ids.filter(available) })).filter(
       (g) => g.ids.length > 0,
     );
-  }, [commentInsights, personalComments, crossItems, hasFriends, hasClosedFriends, app.raffles, app.items, app.goal, app.ownJar, mode]);
+  }, [commentInsights, personalComments, crossItems, hasFriends, hasClosedFriends, app.raffles, app.items, app.goal, app.ownJar, noDonations, mode]);
 
   // Ceil, not round: previewClipRef clips the scaled-down card at exactly
   // these pixel dimensions. Rounding down even by a fraction of a pixel made
@@ -675,6 +686,8 @@ function ExportPageInner() {
               </>
             )}
           </button>
+
+          <ShareActions render={renderForShare} version={cardVersion} shareId={app.ownJar ? app.ownJar.shortId : shareIdOf(app)} />
 
           {/* Download whole stack as ZIP */}
           {cards.length > 1 && (

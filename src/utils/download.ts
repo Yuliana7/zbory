@@ -19,6 +19,25 @@ function anchorDownload(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Whether this browser can hand a picture to other apps (phones, Safari, Chrome and Edge on computers). */
+export function canShareImages(): boolean {
+  return typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File([], 'card.png', { type: 'image/png' })] });
+}
+
+/** Opens the system's share sheet with a file. 'blocked': the browser wants a fresher tap than the one that
+ * started it (drawing a card can outlive it), so ask for another. The file goes alone: with a text or link
+ * beside it, some apps drop the picture. */
+export async function shareFile(file: File): Promise<'done' | 'blocked'> {
+  try {
+    await navigator.share({ files: [file] });
+    return 'done';
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return 'done'; // closed by the user
+    if (err instanceof DOMException && err.name === 'NotAllowedError') return 'blocked';
+    throw err;
+  }
+}
+
 /** Saves a file from the browser on every platform.
  *
  * iOS: `<a download>` is unreliable there (and can't put a PNG in Photos), so

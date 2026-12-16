@@ -29,7 +29,7 @@ import { ReportCard } from '../components/templates/ReportCard';
 import { CampaignsChartCard } from '../components/templates/CampaignsChartCard';
 import { buildReport, datasetsToItems } from '../utils/campaignAnalytics';
 import { getPersonalComments } from '../utils/commentAnalyzer';
-import { cardsModeOf, groupsFor, offeredFor } from '../utils/templateConfig';
+import { AMOUNTS_ONLY_TEMPLATES, cardsModeOf, groupsFor, offeredFor } from '../utils/templateConfig';
 import { FriendlyJarCard } from '../components/templates/FriendlyJarCard';
 import { ArchiveJourneyCard } from '../components/templates/ArchiveJourneyCard';
 import { ArchiveSupportersCard } from '../components/templates/ArchiveSupportersCard';
@@ -42,7 +42,7 @@ const NATIVE = 1080;
 export function GalleryPage() {
   const { t } = useTranslation('gallery');
   const { t: tCamp } = useTranslation('campaigns');
-  const { state, dispatch, handleTemplateSelect, handleTemplatesSelect, handleReset } = useAppContext();
+  const { state, dispatch, handleTemplateSelect, handleTemplatesSelect } = useAppContext();
   const { app } = state;
   // Selection (series, insertion order = export order) and open groups live in
   // app state so they survive the gallery ⇄ export round trip
@@ -86,6 +86,7 @@ export function GalleryPage() {
       if (!offeredFor(id, mode)) return false;
       if (id === 'items-puzzle') return !!app.ownJar && ownJarPart(app.ownJar) !== null;
       if (app.ownJar) return true;
+      if (isMulti && app.aggregates!.donationCount === 0 && !AMOUNTS_ONLY_TEMPLATES.includes(id)) return false;
       if (id === 'items-progress') return !isMulti && itemsAvailable(app.items, app.goal);
       if (id === 'emoji-cloud') return hasEmojis;
       if (id === 'comments') return previewComments.length > 0;
@@ -115,20 +116,18 @@ export function GalleryPage() {
           )}
         </div>
         <button
-          // a friendly jar has no analytics: back is the jar list; an archived project's cards go back to its archive page
+          // an archived project's cards go back to its archive page
           onClick={() =>
             app.archivedCards
               ? dispatch({ type: 'ARCHIVE_VIEW', payload: app.archivedCards })
-              : app.ownJar
-                ? handleReset()
-                : dispatch({ type: 'GO_TO_STEP', payload: 'insights' })
+              : dispatch({ type: 'GO_TO_STEP', payload: 'insights' })
           }
           className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-medium text-gray-500 hover:text-gray-800
                      bg-white border border-gray-200 rounded-lg px-3 py-2 shadow-sm
                      hover:border-gray-300 transition-all"
         >
           <ArrowLeftIcon className="w-4 h-4" />
-          {app.archivedCards ? t('backToArchive') : app.ownJar ? t('backToJars') : t('backButton')}
+          {app.archivedCards ? t('backToArchive') : t('backButton')}
         </button>
       </div>
 

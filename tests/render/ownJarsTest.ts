@@ -1,5 +1,5 @@
 import type { OwnJar } from '../../src/types';
-import { addOwnJar, applyMonoRead, applyOwnRead, attachJarLink, goalPct, likelySameJar, mergeMonoIntoOwn, ownJarFromMono, renewOwnJarsOfficial, isOwnJar, ownJarAggregates, ownJarLink, ownJarsStale, renewOwnJars, restoreOwnJars, listOwnJars, sortOwnJars } from '../../src/utils/ownJars';
+import { addOwnJar, applyMonoRead, applyOwnRead, attachJarLink, goalPct, likelySameJar, mergeMonoIntoOwn, ownJarFromMono, renewOwnJarsOfficial, isOwnJar, ownJarAggregates, ownJarsStale, renewOwnJars, restoreOwnJars, listOwnJars, sortOwnJars } from '../../src/utils/ownJars';
 import { buildBackup, parseBackup } from '../../src/utils/campaignStore';
 import { JAR_LOOKUP_URL } from '../../src/utils/monobankJar';
 import { isFriendlyMonoJar, type MonoJar } from '../../src/utils/monobankApi';
@@ -107,7 +107,6 @@ const fetcher = (async (url: string) => {
   check('stale: never read or older than 15 min; closed never', ownJarsStale([{ ...jar, syncedAt: NOW }], NOW + 60_000) === false && ownJarsStale([{ ...jar, syncedAt: NOW - DAY }], NOW) && !ownJarsStale([{ ...jar, closed: true, syncedAt: 0 }], NOW));
   check('sort: open first, newest added first', sortOwnJars([{ ...jar, id: 'old', addedAt: 1 }, { ...jar, id: 'cl', closed: true, addedAt: 9 }, { ...jar, id: 'new', addedAt: 5 }]).map((j) => j.id).join() === 'new,old,cl');
   check('goal %: rounded down, null without a goal', goalPct(999, 1000) === 99 && goalPct(1500, 1000) === 150 && goalPct(5, undefined) === null && goalPct(5, 0) === null);
-  check('card link: without the scheme', ownJarLink('MyJar001') === 'send.monobank.ua/jar/MyJar001');
 
   const agg = ownJarAggregates({ ...jar, history: [{ at: NOW - 3 * DAY, raised: 1 }], syncedAt: NOW }, NOW);
   check('aggregates: the total, no donations', agg.totalAmount === 1234 && agg.donationCount === 0 && agg.medianDonation === 0 && agg.topDonors.length === 0);

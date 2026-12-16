@@ -34,7 +34,7 @@ import type {
 } from '../types';
 import { parseCSV, normalizeDonations } from '../utils/csvParser';
 import { manualRowsToRawDonations } from '../utils/csvExporter';
-import { aggregateDonations, withAmountsByDay } from '../utils/dataAggregator';
+import { aggregateWithDays } from '../utils/dataAggregator';
 import { generateInsights } from '../utils/insightGenerator';
 import { analyzeComments } from '../utils/commentAnalyzer';
 import { saveSession, updateSessionFriends, clearSession, loadSession } from '../utils/session';
@@ -57,7 +57,11 @@ interface ProjectSource {
   items?: CollectItem[];
   monobankJar?: MonobankJarRef;
   monobankSyncedAt?: number;
+  jarShortId?: string;
 }
+
+/** A new main jar's details, besides its rows; no name = one made from the file or the dates. */
+export type NewProject = Pick<ProjectSource, 'name' | 'fileName' | 'goal' | 'jarShortId'>;
 
 interface MergeOptions {
   fileName?: string;
@@ -120,7 +124,7 @@ const INITIAL_STATE: FullState = {
 // ─── Actions ──────────────────────────────────────────────────────────────────
 
 export type AppAction =
-  | { type: 'FILE_PARSED'; payload: { rawData: RawDonation[]; donations: Donation[]; withdrawals: Withdrawal[]; currentBalance: number; originalFileName?: string; goal?: number; activeCampaignId?: string; activeCampaignName?: string; campaignDatasets?: CampaignDataset[]; style?: SharedStyle; friends?: FriendJar[]; raffles?: Raffle[]; items?: CollectItem[]; monobankJar?: MonobankJarRef; monobankSyncedAt?: number } }
+  | { type: 'FILE_PARSED'; payload: { rawData: RawDonation[]; donations: Donation[]; withdrawals: Withdrawal[]; currentBalance: number; originalFileName?: string; goal?: number; activeCampaignId?: string; activeCampaignName?: string; campaignDatasets?: CampaignDataset[]; style?: SharedStyle; friends?: FriendJar[]; raffles?: Raffle[]; items?: CollectItem[]; monobankJar?: MonobankJarRef; monobankSyncedAt?: number; jarShortId?: string } }
   | { type: 'FRIENDS_UPDATED'; payload: FriendJar[] }
   | { type: 'SECTION_CHANGED'; payload: 'active' | 'archive' }
   | { type: 'ARCHIVE_VIEW'; payload: ArchiveView | null }
@@ -153,11 +157,20 @@ export type AppAction =
   | { type: 'STACK_UPDATED'; payload: { cards: CardState[]; style: SharedStyle } }
   | { type: 'GO_TO_STEP'; payload: AppState['step'] }
   | { type: 'OWN_JAR_OPENED'; payload: OwnJar }
+  | { type: 'OWN_JAR_UPDATED'; payload: OwnJar }
   | { type: 'RESET' }
   | { type: 'SET_ERROR'; payload: string | null }
   | { type: 'SET_LOADING'; payload: boolean };
 
 // ─── Reducer ──────────────────────────────────────────────────────────────────
+
+const ownJarFields = (jar: OwnJar) => ({
+  ownJar: jar,
+  currentBalance: jar.raised,
+  aggregates: ownJarAggregates(jar),
+  goal: jar.target,
+  activeCampaignName: jar.name || null,
+});
 
 function appReducer(state: FullState, action: AppAction): FullState {
   switch (action.type) {
@@ -193,6 +206,7 @@ function appReducer(state: FullState, action: AppAction): FullState {
           items: action.payload.items,
           monobankJar: action.payload.monobankJar,
           monobankSyncedAt: action.payload.monobankSyncedAt,
+          jarShortId: action.payload.jarShortId,
         },
       };
 
@@ -282,27 +296,28 @@ function appReducer(state: FullState, action: AppAction): FullState {
 
     case 'OWN_JAR_OPENED': {
       const jar = action.payload;
-      // no statement behind it: the jar's numbers stand in for one, straight to the templates
+      // its analytics first (OwnJarInsightsPage reads the jar itself); the cards are made from the jar's
+      // amount and goal, so those stand in for a statement here
       return {
         ...INITIAL_STATE,
         app: {
           ...INITIAL_APP_STATE,
-          step: 'gallery',
-          ownJar: jar,
+          step: 'insights',
+          ...ownJarFields(jar),
           rawData: [],
           donations: [],
           withdrawals: [],
-          currentBalance: jar.raised,
-          aggregates: ownJarAggregates(jar),
           insights: [],
           commentInsights: null,
-          goal: jar.target,
-          activeCampaignName: jar.name || null,
           gallerySelection: [],
           galleryOpenGroups: [OWN_JAR_GROUP, 'progress'],
         },
       };
     }
+
+    // read again or edited on its analytics; a late result for a jar no longer open changes nothing
+    case 'OWN_JAR_UPDATED':
+      return state.app.ownJar?.id === action.payload.id ? { ...state, app: { ...state.app, ...ownJarFields(action.payload) } } : state;
 
     case 'RESET':
       return INITIAL_STATE;
@@ -354,7 +369,8 @@ export interface LoadCampaignsOptions {
 interface AppContextValue {
   state: FullState;
   dispatch: Dispatch<AppAction>;
-  handleFileSelect: (file: File) => Promise<void>;
+  handleReadStatement: (file: File) => Promise<RawDonation[] | null>;
+  handleNewProject: (rows: RawDonation[], project: NewProject) => Promise<boolean>;
   handleManualDataProceed: (rows: ManualRow[]) => Promise<void>;
   handleTemplateSelect: (templateId: TemplateType, range?: { from: string; to: string }) => void;
   handleTemplatesSelect: (templateIds: TemplateType[]) => void;
@@ -389,7 +405,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const buildAnalytics = useCallback(
     (donations: Donation[], withdrawals: Withdrawal[], currentBalance: number, extraDays: Array<{ date: string; amount: number }> = []) => {
       // money known only by day (a year's own jars with no statement) joins the totals and days, not the donations
-      const aggregates = withAmountsByDay(aggregateDonations(donations, withdrawals, currentBalance), extraDays);
+      const aggregates = aggregateWithDays(donations, withdrawals, currentBalance, extraDays);
       return {
         aggregates,
         insights: generateInsights(aggregates, tInsights),
@@ -423,6 +439,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           items: src.items,
           monobankJar: src.monobankJar,
           monobankSyncedAt: src.monobankSyncedAt,
+          jarShortId: src.jarShortId,
         });
         id = meta.id;
         name = meta.name;
@@ -448,6 +465,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           items: src.items,
           monobankJar: src.monobankJar,
           monobankSyncedAt: src.monobankSyncedAt,
+          jarShortId: src.jarShortId,
         },
       });
       dispatch({ type: 'PROCEED_TO_INSIGHTS', payload: { ...buildAnalytics(donations, withdrawals, currentBalance), goal: src.goal } });
@@ -471,26 +489,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
       items: app.items,
       monobankJar: app.monobankJar,
       monobankSyncedAt: app.monobankSyncedAt,
+      jarShortId: app.jarShortId,
     };
   }, []);
 
-  const handleFileSelect = useCallback(async (file: File) => {
+  /** Reads a statement file for a new jar; what the jar is gets asked before anything is saved. */
+  const handleReadStatement = useCallback(async (file: File): Promise<RawDonation[] | null> => {
     dispatch({ type: 'SET_LOADING', payload: true });
     try {
-      const rawData = await parseCSV(file);
-      if (rawData.length === 0)
-        throw new Error(t('errors.csvEmpty'));
-
-      if (!(await commitRows(rawData, { fileName: file.name }))) throw new Error(t('errors.csvParseError'));
+      const rows = await parseCSV(file);
+      if (rows.length === 0) throw new Error(t('errors.csvEmpty'));
+      if (normalizeDonations(rows).donations.length === 0) throw new Error(t('errors.csvParseError'));
+      dispatch({ type: 'SET_LOADING', payload: false });
+      return rows;
     } catch (err) {
       dispatch({
         type: 'SET_ERROR',
         payload: err instanceof Error ? err.message : t('errors.fileProcessError'),
       });
+      return null;
     }
+  }, [t]);
+
+  // A new main jar, from a file, typed-in donations or a share link
+  const handleNewProject = useCallback(async (rows: RawDonation[], project: NewProject): Promise<boolean> => {
+    dispatch({ type: 'SET_LOADING', payload: true });
+    const saved = await commitRows(rows, project);
+    if (!saved) dispatch({ type: 'SET_ERROR', payload: t('errors.manualProcessError') });
+    return saved;
   }, [commitRows, t]);
 
-  // Fresh manual entry (nothing open, so a new project) and edited rows of the open project alike
+  // Edited rows of the open project
   const handleManualDataProceed = useCallback(async (rows: ManualRow[]) => {
     dispatch({ type: 'SET_LOADING', payload: true });
     try {
@@ -631,6 +660,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           items,
           monobankJar: monobankJar ?? undefined,
           monobankSyncedAt: meta.monobankSyncedAt,
+          jarShortId: meta.jarShortId,
         },
       });
       if (opts?.proceed) {
@@ -656,8 +686,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // otherwise the user has to re-type a combined goal from scratch.
       let goalSum = 0;
       let hasAnyGoal = false;
-      for (const { goal } of extra) {
-        if (goal) {
+      for (const { dataset, goal } of extra) {
+        if (goal && !dataset.feeds) {
           goalSum += goal;
           hasAnyGoal = true;
         }
@@ -665,26 +695,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
       for (const id of ids) {
         const [meta, data] = await Promise.all([getCampaignMeta(id), loadCampaignData(id)]);
         if (!meta || !data) throw new Error();
-        datasets.push({ id, name: meta.name, rawData: data.rawData });
+        datasets.push({ id, name: meta.name, rawData: data.rawData, goal: meta.goal });
         if (meta.goal) {
           goalSum += meta.goal;
           hasAnyGoal = true;
         }
       }
-      for (const { dataset } of extra) datasets.push(dataset);
+      for (const { dataset, goal } of extra) datasets.push({ ...dataset, goal });
+      // a jar feeding another one of these is already in that one's statement: it only gets its own line
+      const counted = datasets.filter((d) => !d.feeds);
+      const extraDays = [...(opts?.extraDays ?? []), ...counted.flatMap((d) => d.days ?? [])];
       let merged: RawDonation[] = [];
-      for (const d of datasets) merged = mergeRawDonations(merged, d.rawData).merged;
+      for (const d of counted) merged = mergeRawDonations(merged, d.rawData).merged;
       const { donations, withdrawals } = normalizeDonations(merged);
       // Each campaign is an independent jar with its own Залишок history — the
       // newest row across the merged set only reflects one jar's balance, not
       // a combined one. Summing each jar's own currentBalance is what "Разом"
       // totals actually mean; anything else manufactures a fake impliedRefund
       // equal to the other jars' balances.
-      const currentBalance = datasets.reduce(
+      const currentBalance = counted.reduce(
         (sum, d) => sum + normalizeDonations(d.rawData).currentBalance,
         0,
       );
-      if (donations.length === 0) throw new Error();
+      if (donations.length === 0 && !extraDays.some((d) => d.amount > 0)) throw new Error();
       dispatch({
         type: 'FILE_PARSED',
         payload: {
@@ -702,7 +735,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (opts?.proceed) {
         dispatch({
           type: 'PROCEED_TO_INSIGHTS',
-          payload: { ...buildAnalytics(donations, withdrawals, currentBalance, opts.extraDays), goal: hasAnyGoal ? goalSum : undefined },
+          payload: { ...buildAnalytics(donations, withdrawals, currentBalance, extraDays), goal: hasAnyGoal ? goalSum : undefined },
         });
       }
       return true;
@@ -803,7 +836,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppContext.Provider
-      value={{ state, dispatch, handleFileSelect, handleManualDataProceed, handleTemplateSelect, handleTemplatesSelect, handleReset, handleRestoreSession, handleLoadCampaign, handleLoadCampaigns, handleSaveCampaign, handleMergeFile, handleMergeRows, handleMonobankProject, handleUndoMerge, handleFriendsChange, handleRafflesChange, handleItemsChange }}
+      value={{ state, dispatch, handleReadStatement, handleNewProject, handleManualDataProceed, handleTemplateSelect, handleTemplatesSelect, handleReset, handleRestoreSession, handleLoadCampaign, handleLoadCampaigns, handleSaveCampaign, handleMergeFile, handleMergeRows, handleMonobankProject, handleUndoMerge, handleFriendsChange, handleRafflesChange, handleItemsChange }}
     >
       {children}
     </AppContext.Provider>

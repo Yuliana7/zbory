@@ -3,12 +3,29 @@ import { computeCampaignSummary, type CampaignMeta } from './campaignStore';
 import { normalizeDonations, SELF_DONATION } from './csvParser';
 import { cleanShare, isAnonymousDonor, normalizeDonorKey } from './dataAggregator';
 
+/** One jar of a comparison or a report; `days` and `feeds` as in CampaignDataset. */
+export interface AnalysisItem {
+  meta: CampaignMeta;
+  rawData: RawDonation[];
+  days?: CampaignDataset['days'];
+  feeds?: boolean;
+}
+
+const moneyDays = (days: CampaignDataset['days']) =>
+  (days ?? []).filter((d) => d.amount > 0).map((d) => ({ ...d, timestamp: new Date(`${d.date}T12:00:00`) }));
+
 /** Builds the analyzeCampaigns/buildReport input from in-session datasets (no library round-trip). */
-export function datasetsToItems(datasets: CampaignDataset[]): Array<{ meta: CampaignMeta; rawData: RawDonation[] }> {
-  return datasets.map((d) => ({
-    meta: { id: d.id, name: d.name, fileName: null, createdAt: 0, updatedAt: 0, summary: computeCampaignSummary(d.rawData) },
-    rawData: d.rawData,
-  }));
+export function datasetsToItems(datasets: CampaignDataset[]): AnalysisItem[] {
+  return datasets.map((d) => {
+    const summary = computeCampaignSummary(d.rawData);
+    const dates = [summary.firstDate, summary.lastDate, ...moneyDays(d.days).map((m) => m.date)].filter(Boolean).sort();
+    return {
+      meta: { id: d.id, name: d.name, fileName: null, createdAt: 0, updatedAt: 0, summary: { ...summary, firstDate: dates[0] ?? '', lastDate: dates[dates.length - 1] ?? '' } },
+      rawData: d.rawData,
+      ...(d.days ? { days: d.days } : null),
+      ...(d.feeds ? { feeds: true } : null),
+    };
+  });
 }
 
 // Cross-campaign analytics: everything the comparison view needs, computed in
@@ -59,7 +76,7 @@ const dayIndex = (t: Date, start: Date) => {
   return Math.round((d1 - d0) / 86_400_000);
 };
 
-export function analyzeCampaigns(items: Array<{ meta: CampaignMeta; rawData: RawDonation[] }>): CrossCampaignStats {
+export function analyzeCampaigns(items: AnalysisItem[]): CrossCampaignStats {
   const campaigns: CampaignAnalysis[] = [];
   const donorMap = new Map<string, { display: string; campaignIds: Set<string>; donationCount: number; totalAmount: number }>();
   const quarterMap = new Map<string, QuarterTotal & { campaignIds: Set<string> }>();
@@ -67,11 +84,12 @@ export function analyzeCampaigns(items: Array<{ meta: CampaignMeta; rawData: Raw
   let totalAmount = 0;
   let totalDonations = 0;
 
-  for (const { meta, rawData } of items) {
+  for (const { meta, rawData, days: byDay, feeds } of items) {
     const { donations } = normalizeDonations(rawData);
-    if (donations.length === 0) continue;
+    const untold = moneyDays(byDay);
+    if (donations.length + untold.length === 0) continue;
 
-    const sorted = [...donations].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+    const sorted = [...donations.map((d) => ({ ...d, told: true })), ...untold.map((d) => ({ timestamp: d.timestamp, amount: d.amount, donor: undefined, told: false }))].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
     const start = sorted[0].timestamp;
     const days = dayIndex(sorted[sorted.length - 1].timestamp, start) + 1;
 
@@ -80,9 +98,11 @@ export function analyzeCampaigns(items: Array<{ meta: CampaignMeta; rawData: Raw
     const amounts: number[] = [];
 
     for (const d of sorted) {
-      amounts.push(d.amount);
+      if (d.told) amounts.push(d.amount);
       cumulativeByDay[dayIndex(d.timestamp, start)] += d.amount;
       sum += d.amount;
+      // already in the jar it feeds: nothing of it goes into what they come to together
+      if (feeds) continue;
 
       // Donor identity across campaigns
       if (!isAnonymousDonor(d.donor) && d.donor !== SELF_DONATION) {
@@ -100,7 +120,7 @@ export function analyzeCampaigns(items: Array<{ meta: CampaignMeta; rawData: Raw
       const qKey = `${year}-${quarter}`;
       const q = quarterMap.get(qKey) ?? { year, quarter, amount: 0, count: 0, campaignCount: 0, campaignIds: new Set<string>() };
       q.amount += d.amount;
-      q.count += 1;
+      if (d.told) q.count += 1;
       q.campaignIds.add(meta.id);
       quarterMap.set(qKey, q);
     }
@@ -110,7 +130,7 @@ export function analyzeCampaigns(items: Array<{ meta: CampaignMeta; rawData: Raw
 
     const mid = Math.floor(amounts.length / 2);
     const ascending = [...amounts].sort((a, b) => a - b);
-    const medianDonation = amounts.length % 2 ? ascending[mid] : (ascending[mid - 1] + ascending[mid]) / 2;
+    const medianDonation = amounts.length === 0 ? 0 : amounts.length % 2 ? ascending[mid] : (ascending[mid - 1] + ascending[mid]) / 2;
 
     campaigns.push({
       meta,
@@ -122,6 +142,7 @@ export function analyzeCampaigns(items: Array<{ meta: CampaignMeta; rawData: Raw
       cumulativeByDay,
     });
 
+    if (feeds) continue;
     totalAmount += sum;
     totalDonations += donations.length;
   }
@@ -168,7 +189,7 @@ export interface TotalOnly {
 }
 
 /** Aggregates the whole library over one reporting period (quarter / year / all time). */
-export function buildReport(items: Array<{ meta: CampaignMeta; rawData: RawDonation[] }>, period: ReportPeriod, totalsOnly: TotalOnly[] = []): ReportStats {
+export function buildReport(items: AnalysisItem[], period: ReportPeriod, totalsOnly: TotalOnly[] = []): ReportStats {
   const inPeriod = (t: Date) => {
     if (period.kind === 'all') return true;
     if (t.getFullYear() !== period.year) return false;
@@ -183,7 +204,8 @@ export function buildReport(items: Array<{ meta: CampaignMeta; rawData: RawDonat
   let firstDate: Date | null = null;
   let lastDate: Date | null = null;
 
-  for (const { meta, rawData } of items) {
+  for (const { meta, rawData, days, feeds } of items) {
+    if (feeds) continue; // already in the jar it feeds
     const { donations, withdrawals, currentBalance } = normalizeDonations(rawData);
     // refunds out, as the analytics count: the period keeps its share of the clean total
     const share = cleanShare(donations.reduce((s, d) => s + d.amount, 0), withdrawals.reduce((s, w) => s + w.amount, 0), currentBalance);
@@ -203,6 +225,7 @@ export function buildReport(items: Array<{ meta: CampaignMeta; rawData: RawDonat
     }
 
     campaignAmount *= share;
+    for (const d of moneyDays(days)) if (inPeriod(d.timestamp)) campaignAmount += d.amount;
     if (campaignAmount > 0) {
       campaignTotals.push({ name: meta.name, amount: campaignAmount });
       totalAmount += campaignAmount;

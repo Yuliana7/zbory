@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import type { CollectItemKind, OwnJar } from '../../types';
 import { DEFAULT_PALETTE, type Palette } from '../../utils/palettes';
 import { rem } from '../../utils/units';
-import { ownJarLink } from '../../utils/ownJars';
 import { ITEM_ART, cleanItems, itemName, listName, mainHasOther, minePiece, ownJarPart, puzzleFor, puzzleSize, type InsideTest } from '../../utils/collectItems';
 import { CardHeader, CardShell, GlowBlob, NoWrap, UAFlagBar } from './shared';
 import { ItemDrawing } from './ItemDrawing';
@@ -66,7 +65,6 @@ export const ItemsPuzzleCard = forwardRef<HTMLDivElement, ItemsPuzzleCardProps>(
     const myFill = goal && goal > 0 ? jar.raised / goal : 0;
     const pct = goal && goal > 0 ? Math.floor((jar.raised / goal) * 100) : null;
     const left = goal ? Math.max(0, goal - jar.raised) : 0;
-    const link = (textOverrides.linkUrl ?? (jar.shortId ? ownJarLink(jar.shortId) : '')).trim();
     const main = jar.main;
     const list = cleanItems(jar.mainItems ?? []).map((i) => listName(i, kindName));
     const listText = list.length ? list.join(', ') + (mainHasOther(jar) ? ` ${tx('andOtherLabel')}` : '') : '';
@@ -188,12 +186,6 @@ export const ItemsPuzzleCard = forwardRef<HTMLDivElement, ItemsPuzzleCardProps>(
                   </div>
                 ) : null}
               </div>
-            </div>
-          )}
-
-          {!hidden.has('linkBox') && link && (
-            <div data-element="linkBox" style={{ textAlign: 'center', fontSize: fz(30), fontWeight: 700, color: p.primary, overflowWrap: 'anywhere' }}>
-              🔗 {link}
             </div>
           )}
         </div>
