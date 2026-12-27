@@ -570,12 +570,13 @@ export const YEAR_GROUP = 'year';
 export const SUMMARY_TEMPLATES: TemplateType[] = ['final-report', 'archive-journey', 'archive-numbers', 'archive-supporters', 'friends-leaderboard', 'funds-flow'];
 /** A year of the archive: its own card first, then the reports across its projects and the cards that
  * read well for many projects at once. */
-export const YEAR_TEMPLATES: TemplateType[] = ['archive-year', 'report', 'campaigns-chart', 'archive-numbers', 'archive-supporters'];
+export const YEAR_TEMPLATES: TemplateType[] = ['archive-year', 'report', 'archive-numbers', 'archive-supporters'];
 const ARCHIVE_ONLY: TemplateType[] = ['archive-journey', 'archive-supporters', 'archive-numbers', 'archive-year'];
 /** One project's wrap-up: for a closed project, not for a year of them. */
 const ONE_PROJECT: TemplateType[] = ['final-report', 'archive-journey', 'funds-flow', 'progress', 'milestone', 'items-progress'];
-/** Calls to give that make no sense once a project is closed. */
-const NOT_FOR_ARCHIVE: TemplateType[] = ['urgency', 'concrete-ask', 'weekly-recap'];
+/** Calls to give that make no sense once a project is closed, and «Динаміка зборів», whose curves the year's
+ * own card and the analytics already tell better for closed projects. */
+const NOT_FOR_ARCHIVE: TemplateType[] = ['urgency', 'concrete-ask', 'weekly-recap', 'campaigns-chart'];
 
 export const TEMPLATE_GROUPS: TemplateGroup[] = [
   { id: 'progress', labelKey: 'groups.progress', icon: '📊', ids: ['progress', 'milestone', 'urgency', 'concrete-ask', 'funds-flow', 'final-report'] },

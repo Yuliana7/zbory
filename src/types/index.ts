@@ -249,6 +249,8 @@ export interface CardState {
   /** «Що збираємо»: how the boxes are laid out. Unset = big first box when it is a vehicle, else the grid */
   itemsLayout?: ItemsLayout;
   showRefunds: boolean;
+  /** donors' amounts drawn blurred on the cards that list donors with their sums (top donors, supporters) */
+  blurAmounts?: boolean;
   dateFrom: string;
   dateTo: string;
   selectedCommentKeys: string[];

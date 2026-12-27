@@ -4,7 +4,7 @@ import { findBestDay, formatCurrency, formatUkrainianDate } from '../../utils/da
 import { DEFAULT_PALETTE, type Palette } from '../../utils/palettes';
 import { rem } from '../../utils/units';
 import { useTranslation } from 'react-i18next';
-import { CardHeader, NoWrap, UAFlagBar, CardShell, GlowBlob } from './shared';
+import { CardHeader, NoWrap, UAFlagBar, CardShell, GlowBlob, CardBody } from './shared';
 
 interface DailyActivityCardProps {
   aggregates: Aggregates;
@@ -32,7 +32,8 @@ export const DailyActivityCard = forwardRef<HTMLDivElement, DailyActivityCardPro
     const chartPoints = cumulative.filter((_, i) => i % step === 0 || i === cumulative.length - 1);
 
     const svgW = 870;
-    const svgH = isPost ? 300 : 520;
+    // the square post has room for the total, the chart, the best day and the footer only with a lower chart
+    const svgH = format === 'post' ? 190 : isPost ? 300 : 520;
     const padX = 40;
     const padY = 40;
 
@@ -79,9 +80,10 @@ export const DailyActivityCard = forwardRef<HTMLDivElement, DailyActivityCardPro
         {/* Header */}
         {!hidden.has('header') && <CardHeader palette={p} fz={fz} title={tx('title')} marginBottom={60} />}
 
+        <CardBody gap={isPost ? 28 : 40}>
         {/* Total */}
         {!hidden.has('total') && (
-        <div data-element="total" style={{ marginBottom: isPost ? 32 : 60 }}>
+        <div data-element="total">
           <div style={{ fontSize: fz(26), color: p.secondary, marginBottom: 8 }}>
             {tx('totalLabel')}
           </div>
@@ -108,7 +110,6 @@ export const DailyActivityCard = forwardRef<HTMLDivElement, DailyActivityCardPro
             background: p.cardBg,
             borderRadius: 24,
             padding: isPost ? '24px' : '32px',
-            marginBottom: isPost ? 24 : 40,
           }}
         >
           <div style={{ fontSize: fz(24), color: p.secondary, marginBottom: 16 }}>
@@ -163,7 +164,6 @@ export const DailyActivityCard = forwardRef<HTMLDivElement, DailyActivityCardPro
               background: p.cardBg,
               borderRadius: 24,
               padding: '32px',
-              marginBottom: 40,
             }}
           >
             <div style={{ fontSize: fz(24), color: p.secondary, marginBottom: 24 }}>
@@ -210,8 +210,7 @@ export const DailyActivityCard = forwardRef<HTMLDivElement, DailyActivityCardPro
               background: 'linear-gradient(135deg, rgba(251,191,36,0.15), rgba(245,158,11,0.08))',
               border: '1px solid rgba(251,191,36,0.3)',
               borderRadius: 24,
-              padding: '36px',
-              marginBottom: 40,
+              padding: isPost ? '24px 32px' : '36px',
               display: 'flex',
               alignItems: 'center',
               gap: 28,
@@ -230,6 +229,8 @@ export const DailyActivityCard = forwardRef<HTMLDivElement, DailyActivityCardPro
           </div>
         )}
 
+        </CardBody>
+
         {/* Footer stats */}
         {!hidden.has('footer') && (
         <div
@@ -239,7 +240,6 @@ export const DailyActivityCard = forwardRef<HTMLDivElement, DailyActivityCardPro
             justifyContent: 'space-between',
             paddingTop: 40,
             borderTop: `1px solid ${p.cardBorder}`,
-            marginTop: 'auto',
           }}
         >
           {[

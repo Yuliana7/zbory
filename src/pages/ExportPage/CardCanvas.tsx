@@ -123,6 +123,7 @@ export function CardCanvas({ card, style, aggregates, goal, friends, raffles, it
           textOverrides={card.textOverrides}
           fontScale={style.fontScale}
           showRefunds={card.showRefunds}
+          blurAmounts={!!card.blurAmounts}
           bgOverride={bgOverride}
           hidden={hidden}
           safeZonePad={safeZonePad}
@@ -159,6 +160,7 @@ interface RendererProps {
   textOverrides: Record<string, string>;
   fontScale: number;
   showRefunds: boolean;
+  blurAmounts: boolean;
   bgOverride?: string;
   hidden: Set<string>;
   safeZonePad?: boolean;
@@ -193,6 +195,7 @@ function TemplateRenderer({
   textOverrides,
   fontScale,
   showRefunds,
+  blurAmounts,
   bgOverride,
   hidden,
   safeZonePad,
@@ -240,7 +243,7 @@ function TemplateRenderer({
     case 'milestone': return <MilestoneCard {...shared} goal={goal} />;
     case 'donors-count': return <DonorsCountCard {...shared} />;
     case 'urgency': return <UrgencyCard {...shared} goal={goal} />;
-    case 'top-donors': return <TopDonorsCard {...shared} mode="sum" />;
+    case 'top-donors': return <TopDonorsCard {...shared} mode="sum" blurAmounts={blurAmounts} />;
     case 'top-donors-count': return <TopDonorsCard {...shared} mode="count" />;
     case 'weekly-recap': return <WeeklyRecapCard {...shared} />;
     case 'speed': return <SpeedCard {...shared} />;
@@ -262,7 +265,7 @@ function TemplateRenderer({
     case 'campaigns-chart': return crossItems ? <CampaignsChartCard {...shared} items={crossItems} /> : null;
     case 'friendly-jar': return ownJar ? <FriendlyJarCard {...shared} jar={ownJar} goal={goal} /> : null;
     case 'archive-journey': return <ArchiveJourneyCard {...shared} goal={goal} />;
-    case 'archive-supporters': return <ArchiveSupportersCard {...shared} donations={donations ?? []} />;
+    case 'archive-supporters': return <ArchiveSupportersCard {...shared} donations={donations ?? []} blurAmounts={blurAmounts} />;
     case 'archive-numbers': return <ArchiveNumbersCard {...shared} donations={donations ?? []} />;
     case 'archive-year': return yearRecap ? <ArchiveYearCard {...shared} recap={yearRecap} /> : null;
     default: {

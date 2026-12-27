@@ -45,6 +45,17 @@ const strip = (html: string) => html.replace(/<[^>]+>/g, ' ');
   check('Stats: parts can be removed', !none.includes('Найчастіший') && !none.includes('Половина') && !none.includes('За сумою'));
 }
 
+// ── Blurred donor amounts ──
+{
+  const amounts = aggregates.topDonors.slice(0, 5).map((d) => new Intl.NumberFormat('uk-UA').format(Math.round(d.amount)));
+  const plain = strip(renderToStaticMarkup(<TopDonorsCard aggregates={aggregates} format="post" mode="sum" />));
+  const blurred = strip(renderToStaticMarkup(<TopDonorsCard aggregates={aggregates} format="post" mode="sum" blurAmounts />));
+  check('Top donors: amounts shown by default', amounts.every((a) => plain.includes(a)));
+  check('Top donors: blurred, no real amount is in the card', amounts.every((a) => !blurred.includes(a + ' ₴')) && blurred.includes(aggregates.topDonors[0].name));
+  const sup = strip(renderToStaticMarkup(<ArchiveSupportersCard aggregates={aggregates} donations={donations} format="story" blurAmounts />));
+  check('Supporters: blurred, the top list keeps names but no sums', !sup.includes(amounts[0] + ' ₴') && sup.includes(aggregates.topDonors[0].name));
+}
+
 // ── Progress card ──
 let html = renderToStaticMarkup(<ProgressCard aggregates={aggregates} goal={10000} format="post" />);
 check('Progress: no subtitle text', !html.includes('Аналітика збору'));
@@ -158,6 +169,7 @@ check('No lone ₴ artifacts', allCards.every((h) => !/>\s*₴\s*</.test(h.repla
   check('Modes: a year leads with its own card, and gets no single-project wrap-ups', groupsFor('year')[0].id === YEAR_GROUP && offeredFor('archive-year', 'year') && !offeredFor('final-report', 'year') && !offeredFor('archive-journey', 'year') && offeredFor('report', 'year'));
   check('Modes: the year card is for a year only', !offeredFor('archive-year', 'archive') && !offeredFor('archive-year', 'project'));
   check('Modes: a closed project gets no calls to give', !offeredFor('urgency', 'archive') && !offeredFor('concrete-ask', 'archive') && offeredFor('thank-you', 'archive'));
+  check('Modes: «Динаміка зборів» is for active jars only', offeredFor('campaigns-chart', 'project') && !offeredFor('campaigns-chart', 'year') && !offeredFor('campaigns-chart', 'archive') && !groupsFor('year').some((g) => g.ids.includes('campaigns-chart') && offeredFor('campaigns-chart', 'year')));
 }
 
 console.log(failures === 0 ? '\nAll template checks passed.' : `\n${failures} check(s) FAILED`);

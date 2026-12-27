@@ -3,7 +3,7 @@ import type { Aggregates } from '../../types';
 import { DEFAULT_PALETTE, type Palette } from '../../utils/palettes';
 import { rem } from '../../utils/units';
 import { useTranslation } from 'react-i18next';
-import { NoWrap, UAFlagBar, CardShell, GlowBlob } from './shared';
+import { NoWrap, UAFlagBar, CardShell, GlowBlob, HiddenAmount } from './shared';
 
 interface TopDonorsCardProps {
   aggregates: Aggregates;
@@ -15,13 +15,15 @@ interface TopDonorsCardProps {
   safeZonePad?: boolean;
   /** 'sum' ranks by total amount; 'count' ranks by number of donations */
   mode?: 'sum' | 'count';
+  /** draw the amounts blurred: who gave most stays, how much doesn't */
+  blurAmounts?: boolean;
   hidden?: Set<string>;
 }
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
 export const TopDonorsCard = forwardRef<HTMLDivElement, TopDonorsCardProps>(
-  ({ aggregates, format = 'story', palette = DEFAULT_PALETTE, textOverrides = {}, fontScale = 1, mode = 'sum', bgOverride, safeZonePad, hidden = new Set() }, ref) => {
+  ({ aggregates, format = 'story', palette = DEFAULT_PALETTE, textOverrides = {}, fontScale = 1, mode = 'sum', blurAmounts, bgOverride, safeZonePad, hidden = new Set() }, ref) => {
     const { t } = useTranslation('templates');
     const isStory = format === 'story';
     const p = palette;
@@ -54,7 +56,7 @@ export const TopDonorsCard = forwardRef<HTMLDivElement, TopDonorsCardProps>(
 
         {/* Donors list */}
         {!hidden.has('list') && (
-        <div data-element="list" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div data-element="list" style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 20 }}>
           {donors.length === 0 ? (
             <div style={{ textAlign: 'center', color: p.secondary, fontSize: fz(32), marginTop: 80 }}>
               {tx('noDataLabel')}
@@ -117,7 +119,7 @@ export const TopDonorsCard = forwardRef<HTMLDivElement, TopDonorsCardProps>(
                         {mode === 'count' ? (
                           <NoWrap>{donor.count} {tx('donationsLabel')}</NoWrap>
                         ) : (
-                          <NoWrap>{fmt(donor.amount)} ₴</NoWrap>
+                          blurAmounts ? <HiddenAmount /> : <NoWrap>{fmt(donor.amount)} ₴</NoWrap>
                         )}
                       </div>
                     </div>

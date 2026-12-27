@@ -48,6 +48,7 @@ import { BackgroundEditorOverlay } from './panels/BackgroundEditorOverlay';
 import { FontScalePanel } from './panels/FontScalePanel';
 import { DateRangePanel } from './panels/DateRangePanel';
 import { RefundsPanel } from './panels/RefundsPanel';
+import { AmountsPanel } from './panels/AmountsPanel';
 import { ElementsEditorOverlay } from './panels/ElementsEditorOverlay';
 import { GoalPanel } from './panels/GoalPanel';
 import { ReportPeriodPanel } from './panels/ReportPeriodPanel';
@@ -582,6 +583,15 @@ function ExportPageInner() {
               impliedRefunds={filteredAggregates.impliedRefunds}
               showRefunds={card.showRefunds}
               onShowRefundsChange={(v) => updateCard({ showRefunds: v })}
+            />
+          )}
+
+          {(templateId === 'top-donors' || (templateId === 'archive-supporters' && !card.hiddenElements.includes('top'))) && (
+            <AmountsPanel
+              open={openSections.has('amounts')}
+              onToggle={() => toggleSection('amounts')}
+              blurred={!!card.blurAmounts}
+              onBlurredChange={(v) => updateCard({ blurAmounts: v })}
             />
           )}
 
