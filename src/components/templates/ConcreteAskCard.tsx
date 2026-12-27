@@ -112,7 +112,7 @@ export const ConcreteAskCard = forwardRef<HTMLDivElement, ConcreteAskCardProps>(
 
           {/* Progress bar */}
           {!hidden.has('progressBar') && !!goal && (
-            <div data-element="progressBar" style={{ marginTop: 56 }}>
+            <div data-element="progressBar" style={{ marginTop: hidden.has('hero') ? 0 : 56 }}>
               <div style={{ height: 24, background: p.progressTrack, borderRadius: 12, overflow: 'hidden' }}>
                 <div
                   style={{

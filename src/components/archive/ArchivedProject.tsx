@@ -12,13 +12,15 @@ import { biggestDonation, eligibleJars, raffleParticipants } from '../../utils/r
 import { formatDateRange } from '../../utils/dateRange';
 import { archiveYear, goalOutcome, isArchived } from '../../utils/archive';
 import { CompareSection, GrowthSection, MoneySection, StatsGrid, SupportersSection } from './ArchiveStory';
-import { GoalStatusPill } from './GoalStatusPill';
-import { EditableTitle } from './EditableTitle';
+import { ArchivedHeader } from './ArchivedHeader';
+import { ActionsSheet } from '../upload/ActionsSheet';
+import { copyText } from '../../utils/clipboard';
+import { jarShareLink } from '../../utils/friendJars';
 import { statementDays } from '../../utils/archiveStats';
 import { CopyJarLink } from '../insights/friendsShared';
 import { isSurelyMain, projectToOwnJar, type JarKind } from '../../utils/jarKind';
 import { ReturnSheet } from './ReturnSheet';
-import { ArrowLeftIcon, CalendarIcon, DownloadIcon, ImageIcon, LockIcon } from '../../icons';
+import { ArrowLeftIcon, CalendarIcon, CheckIcon, DownloadIcon, EditIcon, ImageIcon, LinkIcon, UndoIcon } from '../../icons';
 
 interface Loaded {
   meta: CampaignMeta;
@@ -41,6 +43,9 @@ export function ArchivedProject({ id }: { id: string }) {
   const { dispatch, handleLoadCampaign } = useAppContext();
   const [loaded, setLoaded] = useState<Loaded | null | 'error'>(null);
   const [returning, setReturning] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [allFriends, setAllFriends] = useState(false);
   const [archived, setArchived] = useState<CampaignMeta[]>([]);
 
@@ -129,24 +134,19 @@ export function ArchivedProject({ id }: { id: string }) {
         {t('page.back', { year: archiveYear(meta) })}
       </button>
 
-      <div className="space-y-2">
-        <div className="flex flex-wrap gap-1.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">
-            <LockIcon className="h-3.5 w-3.5" />
-            {t('page.readOnly', { date: longDate(meta.archivedAt!) })}
-          </span>
-          {/* the same total the page shows below */}
-          <GoalStatusPill reached={goalOutcome(total, meta.goal, meta.archive?.goalReached)} />
-        </div>
-        <EditableTitle
-          name={meta.name}
-          onRename={async (name) => {
-            const next = await renameCampaign(id, name).catch(() => null);
-            if (next) setLoaded((l) => (l && l !== 'error' ? { ...l, meta: next } : l));
-          }}
-          className="text-2xl sm:text-3xl font-bold leading-tight text-gray-900 [overflow-wrap:anywhere]"
-        />
-      </div>
+      <ArchivedHeader
+        name={meta.name}
+        onRename={async (name) => {
+          const next = await renameCampaign(id, name).catch(() => null);
+          if (next) setLoaded((l) => (l && l !== 'error' ? { ...l, meta: next } : l));
+        }}
+        renaming={renaming}
+        onRenamed={() => setRenaming(false)}
+        facts={[t('page.closedOn', { date: longDate(meta.archivedAt!) })]}
+        // the same total the page shows below
+        reached={goalOutcome(total, meta.goal, meta.archive?.goalReached)}
+        onMenu={() => setMenu(true)}
+      />
 
       <section className={`${card} p-5 space-y-2.5`}>
         <p className="text-sm text-gray-600">{t('page.raisedAll')}</p>
@@ -251,15 +251,26 @@ export function ArchivedProject({ id }: { id: string }) {
         {t('page.cards')}
       </button>
 
-      <div className="flex flex-col items-center gap-1 pt-1">
-        {shareId && <CopyJarLink shortId={shareId} />}
-        <button onClick={() => setReturning(true)} className="px-2 py-2 text-sm font-medium text-gray-600 underline hover:text-gray-900">
-          {t('page.unarchive')}
-        </button>
-        <button onClick={() => void remove()} className="px-2 py-2 text-sm font-medium text-red-600 underline hover:text-red-800">
-          {t('page.delete')}
-        </button>
-      </div>
+      {menu && (
+        <ActionsSheet
+          title={meta.name || '—'}
+          actions={[
+            ...(shareId
+              ? [{
+                  key: 'copy',
+                  label: copied ? tInsights('friendsPage.linkCopied') : tInsights('friendsPage.copyLink'),
+                  Icon: copied ? CheckIcon : LinkIcon,
+                  onClick: () => void copyText(jarShareLink(shareId)).then(setCopied),
+                }]
+              : []),
+            { key: 'rename', label: t('rename.button'), Icon: EditIcon, onClick: () => { setMenu(false); setRenaming(true); } },
+            { key: 'unarchive', label: t('page.unarchive'), Icon: UndoIcon, onClick: () => { setMenu(false); setReturning(true); } },
+          ]}
+          deleteLabel={t('page.delete')}
+          onDelete={() => { setMenu(false); void remove(); }}
+          onClose={() => { setMenu(false); setCopied(false); }}
+        />
+      )}
 
       {returning && <ReturnSheet name={meta.name} kind="main" fixed={loaded.surelyMain} onConfirm={unarchive} onCancel={() => setReturning(false)} />}
     </div>

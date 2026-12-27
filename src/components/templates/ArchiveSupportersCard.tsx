@@ -4,7 +4,7 @@ import type { Aggregates, Donation } from '../../types';
 import { loyalty, sizeBands } from '../../utils/archiveStats';
 import { DEFAULT_PALETTE, type Palette } from '../../utils/palettes';
 import { rem } from '../../utils/units';
-import { CardHeader, CardShell, GlowBlob, NoWrap, UAFlagBar } from './shared';
+import { CardHeader, CardShell, GlowBlob, HiddenAmount, NoWrap, UAFlagBar } from './shared';
 
 interface ArchiveSupportersCardProps {
   aggregates: Aggregates;
@@ -15,6 +15,8 @@ interface ArchiveSupportersCardProps {
   fontScale?: number;
   bgOverride?: string;
   safeZonePad?: boolean;
+  /** draw the top donors' amounts blurred */
+  blurAmounts?: boolean;
   hidden?: Set<string>;
 }
 
@@ -23,7 +25,7 @@ const fmt = (n: number) => new Intl.NumberFormat('uk-UA').format(Math.round(n));
 /** «Наші донатори»: how many people gave, how many came back, which donation sizes carried the money,
  * and (removable, for privacy) who gave most. */
 export const ArchiveSupportersCard = forwardRef<HTMLDivElement, ArchiveSupportersCardProps>(
-  ({ donations, format = 'story', palette = DEFAULT_PALETTE, textOverrides = {}, fontScale = 1, bgOverride, safeZonePad, hidden = new Set() }, ref) => {
+  ({ donations, format = 'story', palette = DEFAULT_PALETTE, textOverrides = {}, fontScale = 1, bgOverride, safeZonePad, blurAmounts, hidden = new Set() }, ref) => {
     const { t } = useTranslation('templates');
     const tx = (key: string) => textOverrides[key] ?? t(`archive-supporters.${key}`);
     const p = palette;
@@ -99,7 +101,7 @@ export const ArchiveSupportersCard = forwardRef<HTMLDivElement, ArchiveSupporter
                   <div style={{ width: 36, fontSize: fz(24), color: p.secondary }}>{i + 1}</div>
                   <div style={{ flex: 1, minWidth: 0, fontSize: fz(30), fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</div>
                   <div style={{ fontSize: fz(30), fontWeight: 800 }}>
-                    <NoWrap>{fmt(d.amount)} ₴</NoWrap>
+                    {blurAmounts ? <HiddenAmount /> : <NoWrap>{fmt(d.amount)} ₴</NoWrap>}
                   </div>
                 </div>
               ))}

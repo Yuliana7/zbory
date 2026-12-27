@@ -3,7 +3,7 @@ import type { Aggregates } from '../../types';
 import { DEFAULT_PALETTE, type Palette } from '../../utils/palettes';
 import { rem } from '../../utils/units';
 import { useTranslation } from 'react-i18next';
-import { NoWrap, UAFlagBar, CardShell, GlowBlob } from './shared';
+import { NoWrap, UAFlagBar, CardShell, GlowBlob, CardBody } from './shared';
 
 interface DonorsCountCardProps {
   aggregates: Aggregates;
@@ -47,7 +47,9 @@ export const DonorsCountCard = forwardRef<HTMLDivElement, DonorsCountCardProps>(
         )}
 
         {/* Hero number */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+        <CardBody gap={isStory ? 56 : 32}>
+        {(!hidden.has('hero') || (!hidden.has('anonymousLine') && aggregates.anonymousDonations > 0)) && (
+        <div>
           {!hidden.has('hero') && (
           <div data-element="hero">
             <div
@@ -70,15 +72,16 @@ export const DonorsCountCard = forwardRef<HTMLDivElement, DonorsCountCardProps>(
           )}
           {/* Anonymous donations matter too — not everyone is a Monobank user */}
           {!hidden.has('anonymousLine') && aggregates.anonymousDonations > 0 && (
-            <div data-element="anonymousLine" style={{ fontSize: fz(30), fontWeight: 600, color: p.accent, marginTop: 20 }}>
+            <div data-element="anonymousLine" style={{ fontSize: fz(30), fontWeight: 600, color: p.accent, marginTop: hidden.has('hero') ? 0 : 20 }}>
               + {fmt(aggregates.anonymousDonations)} {tx('anonymousLabel')}
             </div>
           )}
         </div>
+        )}
 
         {/* Stats row */}
         {!hidden.has('statsRow') && (
-        <div data-element="statsRow" style={{ display: 'flex', gap: 20, marginBottom: 40 }}>
+        <div data-element="statsRow" style={{ display: 'flex', gap: 20 }}>
           {[
             { label: tx('avgLabel'), value: fmt(aggregates.avgDonation) + ' ₴' },
             { label: tx('maxLabel'), value: fmt(aggregates.maxDonation) + ' ₴' },
@@ -145,6 +148,7 @@ export const DonorsCountCard = forwardRef<HTMLDivElement, DonorsCountCardProps>(
           ))}
         </div>
         )}
+        </CardBody>
 
         <UAFlagBar show={!hidden.has('uaflag')} />
       </CardShell>

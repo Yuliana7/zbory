@@ -12,11 +12,11 @@ import { downloadCSV, manualRowsToCSVString, rawDonationsToManualRows } from '..
 import { normalizeDonations, parseCSV } from '../../utils/csvParser';
 import { aggregateDonations } from '../../utils/dataAggregator';
 import { GrowthSection, MoneySection, StatsGrid, SupportersSection } from './ArchiveStory';
-import { GoalStatusPill } from './GoalStatusPill';
-import { EditableTitle } from './EditableTitle';
-import { fmtUah } from '../../utils/friendJars';
-import { CopyJarLink } from '../insights/friendsShared';
-import { ArrowLeftIcon, ArrowRightIcon, DownloadIcon, ImageIcon, LockIcon } from '../../icons';
+import { ArchivedHeader } from './ArchivedHeader';
+import { ActionsSheet } from '../upload/ActionsSheet';
+import { copyText } from '../../utils/clipboard';
+import { fmtUah, jarShareLink } from '../../utils/friendJars';
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, DownloadIcon, EditIcon, ImageIcon, LinkIcon, UndoIcon, UploadIcon, XIcon } from '../../icons';
 
 const longDate = (ms: number) => new Date(ms).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' });
 const shortDay = (ms: number) => new Date(ms).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' });
@@ -27,6 +27,7 @@ const shortDay = (ms: number) => new Date(ms).toLocaleDateString('uk-UA', { day:
  * and makes cards. */
 export function ArchivedOwnJar({ id }: { id: string }) {
   const { t } = useTranslation('archive');
+  const { t: tInsights } = useTranslation('insights');
   const { dispatch, handleLoadCampaigns } = useAppContext();
   const [jar, setJar] = useState<OwnJar | null | 'missing'>(null);
   const [mainProject, setMainProject] = useState<CampaignMeta | null>(null);
@@ -34,6 +35,9 @@ export function ArchivedOwnJar({ id }: { id: string }) {
   const [statementError, setStatementError] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
   const [returning, setReturning] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [copied, setCopied] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -136,20 +140,15 @@ export function ArchivedOwnJar({ id }: { id: string }) {
         {t('page.back', { year: archiveYear(jar) })}
       </button>
 
-      <div className="space-y-2">
-        <div className="flex flex-wrap gap-1.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">
-            <LockIcon className="h-3.5 w-3.5" />
-            {t('page.ownBadge', { date: longDate(jar.archivedAt!) })}
-          </span>
-          <GoalStatusPill reached={goalOutcome(jar.raised, jar.target, jar.goalReached)} />
-        </div>
-        <EditableTitle
-          name={jar.name}
-          onRename={async (name) => setJar(await renameOwnJar(jar, name))}
-          className="text-2xl font-bold leading-tight text-gray-900 [overflow-wrap:anywhere]"
-        />
-      </div>
+      <ArchivedHeader
+        name={jar.name}
+        onRename={async (name) => setJar(await renameOwnJar(jar, name))}
+        renaming={renaming}
+        onRenamed={() => setRenaming(false)}
+        facts={[t('page.ownClosedOn', { date: longDate(jar.archivedAt!) })]}
+        reached={goalOutcome(jar.raised, jar.target, jar.goalReached)}
+        onMenu={() => setMenu(true)}
+      />
 
       <section className={`${card} p-5 space-y-2.5`}>
         <p className="text-sm text-gray-600">{t('page.ownRaised')}</p>
@@ -177,7 +176,7 @@ export function ArchivedOwnJar({ id }: { id: string }) {
             <span className="block text-xs text-gray-600">{t('page.mainJar')}</span>
             <span className="block font-semibold text-gray-900">
               {mainProject?.name ?? main.title ?? '—'}
-              {mainTotal !== undefined && ` · ${fmtUah(mainTotal)} ₴`}
+              {mainTotal !== undefined && <> · <span className="whitespace-nowrap">{fmtUah(mainTotal)} ₴</span></>}
             </span>
             {share !== null && <span className="block text-xs text-gray-600">{t('page.myShare', { pct: share })}</span>}
           </span>
@@ -273,34 +272,40 @@ export function ArchivedOwnJar({ id }: { id: string }) {
         </button>
       )}
 
-      <div className="flex flex-col items-center gap-1 pt-1">
-        {jar.shortId && <CopyJarLink shortId={jar.shortId} />}
-        {told && (
-          <div className="flex flex-wrap items-center justify-center gap-x-1 text-sm">
-            <button onClick={() => setTyping(true)} className="px-2 py-2 font-medium text-gray-600 underline hover:text-gray-900">
-              {t('statement.edit')}
-            </button>
-            <button onClick={() => fileRef.current?.click()} disabled={reading} className="px-2 py-2 font-medium text-gray-600 underline hover:text-gray-900">
-              {reading ? t('statement.reading') : t('statement.replace')}
-            </button>
-            <button onClick={() => void removeStatement()} className="px-2 py-2 font-medium text-gray-600 underline hover:text-gray-900">
-              {t('statement.remove')}
-            </button>
-            {fileInput}
-          </div>
-        )}
-        {statementError && told && (
-          <p role="alert" className="text-sm text-red-700">
-            {statementError}
-          </p>
-        )}
-        <button onClick={() => setReturning(true)} className="px-2 py-2 text-sm font-medium text-gray-600 underline hover:text-gray-900">
-          {t('page.unarchive')}
-        </button>
-        <button onClick={() => void remove()} className="px-2 py-2 text-sm font-medium text-red-600 underline hover:text-red-800">
-          {t('page.delete')}
-        </button>
-      </div>
+      {told && fileInput}
+      {told && (reading || statementError) && (
+        <p role={statementError ? 'alert' : 'status'} className={`text-center text-sm ${statementError ? 'text-red-700' : 'text-gray-600'}`}>
+          {statementError ?? t('statement.reading')}
+        </p>
+      )}
+
+      {menu && (
+        <ActionsSheet
+          title={jar.name || '—'}
+          actions={[
+            ...(jar.shortId
+              ? [{
+                  key: 'copy',
+                  label: copied ? tInsights('friendsPage.linkCopied') : tInsights('friendsPage.copyLink'),
+                  Icon: copied ? CheckIcon : LinkIcon,
+                  onClick: () => void copyText(jarShareLink(jar.shortId!)).then(setCopied),
+                }]
+              : []),
+            { key: 'rename', label: t('rename.button'), Icon: EditIcon, onClick: () => { setMenu(false); setRenaming(true); } },
+            ...(told
+              ? [
+                  { key: 'donations', label: t('statement.edit'), Icon: EditIcon, onClick: () => { setMenu(false); setTyping(true); } },
+                  { key: 'replace', label: t('statement.replace'), Icon: UploadIcon, onClick: () => { setMenu(false); fileRef.current?.click(); } },
+                  { key: 'removeStatement', label: t('statement.remove'), Icon: XIcon, onClick: () => { setMenu(false); void removeStatement(); } },
+                ]
+              : []),
+            { key: 'unarchive', label: t('page.unarchive'), Icon: UndoIcon, onClick: () => { setMenu(false); setReturning(true); } },
+          ]}
+          deleteLabel={t('page.delete')}
+          onDelete={() => { setMenu(false); void remove(); }}
+          onClose={() => { setMenu(false); setCopied(false); }}
+        />
+      )}
 
       {typing && (
         <DonationsScreen

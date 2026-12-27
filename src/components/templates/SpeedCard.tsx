@@ -3,7 +3,7 @@ import type { Aggregates } from '../../types';
 import { DEFAULT_PALETTE, type Palette } from '../../utils/palettes';
 import { rem } from '../../utils/units';
 import { useTranslation } from 'react-i18next';
-import { CardHeader, NoWrap, UAFlagBar, CardShell, GlowBlob } from './shared';
+import { CardHeader, NoWrap, UAFlagBar, CardShell, GlowBlob, CardBody } from './shared';
 
 interface SpeedCardProps {
   aggregates: Aggregates;
@@ -60,9 +60,10 @@ export const SpeedCard = forwardRef<HTMLDivElement, SpeedCardProps>(
           <CardHeader palette={p} fz={fz} title={tx('title')} marginBottom={isStory ? 72 : 56} />
         )}
 
+        <CardBody gap={isStory ? 48 : 32}>
         {/* Stats row */}
         {!hidden.has('statsRow') && (
-        <div data-element="statsRow" style={{ display: 'flex', gap: 24, marginBottom: isStory ? 60 : 40 }}>
+        <div data-element="statsRow" style={{ display: 'flex', gap: 24 }}>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: fz(24), color: p.secondary, marginBottom: 8 }}>
               {tx('totalLabel')}
@@ -107,8 +108,6 @@ export const SpeedCard = forwardRef<HTMLDivElement, SpeedCardProps>(
             border: `1px solid ${p.cardBorder}`,
             borderRadius: 24,
             padding: '32px',
-            marginBottom: isStory ? 40 : 32,
-            flex: isStory ? 0 : 1,
           }}
         >
           <div style={{ fontSize: fz(24), color: p.secondary, marginBottom: 20 }}>
@@ -166,7 +165,6 @@ export const SpeedCard = forwardRef<HTMLDivElement, SpeedCardProps>(
             display: 'flex',
             alignItems: 'center',
             gap: 20,
-            marginBottom: isStory ? 40 : 0,
           }}
         >
           <span style={{ fontSize: fz(48) }}>⚡</span>
@@ -179,6 +177,8 @@ export const SpeedCard = forwardRef<HTMLDivElement, SpeedCardProps>(
         </div>
         )}
 
+        </CardBody>
+
         {isStory && !hidden.has('footer') && (
           <div
             data-element="footer"
@@ -187,7 +187,6 @@ export const SpeedCard = forwardRef<HTMLDivElement, SpeedCardProps>(
               justifyContent: 'space-between',
               paddingTop: 40,
               borderTop: `1px solid ${p.cardBorder}`,
-              marginTop: 'auto',
             }}
           >
             {[

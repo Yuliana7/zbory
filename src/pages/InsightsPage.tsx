@@ -19,8 +19,7 @@ import { GoalReachedCard } from '../components/archive/GoalReachedCard';
 import { CloseProjectSheet } from '../components/archive/CloseProjectSheet';
 import { YearMonthsChart } from '../components/insights/YearMonthsChart';
 import { useOwnNamesVersion } from '../hooks/useOwnNamesVersion';
-import { isFriendlyDataset } from '../utils/ownJars';
-import { yearMonths, type YearJar } from '../utils/yearMonths';
+import { yearJarsOf, yearMonths } from '../utils/yearMonths';
 
 export function InsightsPage() {
   const { t } = useTranslation('insights');
@@ -69,13 +68,10 @@ export function InsightsPage() {
   const yearByMonth = useMemo(() => {
     const recap = app.yearRecap;
     if (!recap) return null;
-    const jars: YearJar[] = counted.length
-      ? counted.map((d) => ({ id: d.id, kind: isFriendlyDataset(d) ? 'friendly' : 'main', donations: normalizeDonations(d.rawData).donations, days: d.days }))
-      : // one jar with a statement: a saved project, or one of the user's friendly jars
-        [{ id: 'one', kind: app.activeCampaignId ? 'main' : 'friendly', donations: app.donations ?? [] }];
-    recap.unstated.forEach((j, i) => jars.push({ id: `unstated:${i}`, kind: 'friendly', donations: [], days: j.days }));
+    // one jar with a statement: a saved project, or one of the user's friendly jars
+    const jars = yearJarsOf({ recap, datasets, oneKind: app.activeCampaignId ? 'main' : 'friendly', oneDonations: app.donations ?? [] });
     return yearMonths(recap.year, jars);
-  }, [app.yearRecap, counted, app.activeCampaignId, app.donations]);
+  }, [app.yearRecap, datasets, app.activeCampaignId, app.donations]);
   // «День за днем» opened on a month of the year's chart
   const [dailyRange, setDailyRange] = useState<{ from: string; to: string } | undefined>(undefined);
   const inDaily = app.insightsView === 'daily';

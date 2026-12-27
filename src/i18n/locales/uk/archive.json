@@ -87,8 +87,9 @@
   },
   "page": {
     "back": "Архів {{year}}",
-    "readOnly": "Закрито {{date}} · лише перегляд",
-    "ownBadge": "Дружня банка · закрито {{date}}",
+    "closedOn": "Закрито {{date}}",
+    "ownClosedOn": "Дружня банка · закрито {{date}}",
+    "menu": "Дії з банкою",
     "raisedAll": "Зібрано за весь збір",
     "goal": "Ціль {{goal}} ₴",
     "donations": "Донатів",

@@ -97,6 +97,9 @@
     "numbersGrid": "Сітка цифр",
     "yearStats": "Ряд цифр року",
     "yearMonths": "Місяці року",
+    "quarters": "Квартали",
+    "typicalPace": "Типовий темп і тривалість",
+    "paceList": "Список зборів",
     "yearHighlights": "Найбільший збір і цілі",
     "itemsArt": "Малюнок",
     "itemsCaptions": "Підписи предметів",
@@ -197,8 +200,22 @@
     "archive-numbers": "Збір у цифрах",
     "archive-supporters": "Наші донатори",
     "archive-year": "Мій рік",
+    "year-months": "Як надходили гроші",
+    "year-pace": "Темп зборів",
     "items-progress": "На що збираємо",
     "items-puzzle": "Моя деталь пазлу"
+  },
+  "paceGroup": {
+    "label": "Які збори порівнювати",
+    "main": "Основні",
+    "friendly": "Дружні",
+    "all": "Усі"
+  },
+  "amountsPanel": {
+    "title": "Суми донатерів",
+    "badge": "розмито",
+    "toggle": "Розмити суми",
+    "note": "Імена й порядок лишаються, суми — ні. На картці замість них розмита заглушка, тож справжню суму з картинки не відновити."
   },
   "refundsPanel": {
     "title": "Виявлено можливі повернення",
@@ -426,6 +443,18 @@
       "bestDayLabel": "Мітка рекордного дня",
       "medianLabel": "Мітка типового донату",
       "streakLabel": "Мітка днів поспіль"
+    },
+    "year-months": {
+      "title": "Заголовок",
+      "totalLabel": "Підпис під сумою",
+      "mainLabel": "Легенда: основні збори",
+      "friendlyLabel": "Легенда: дружні банки"
+    },
+    "year-pace": {
+      "title": "Заголовок",
+      "typicalPaceLabel": "Мітка типового темпу",
+      "typicalLengthLabel": "Мітка типової тривалості",
+      "perDayUnit": "Одиниця «₴/день»"
     },
     "archive-year": {
       "title": "Заголовок",

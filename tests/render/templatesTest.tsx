@@ -19,7 +19,10 @@ import { ArchiveSupportersCard } from '../../src/components/templates/ArchiveSup
 import { ArchiveNumbersCard } from '../../src/components/templates/ArchiveNumbersCard';
 import { ArchiveYearCard } from '../../src/components/templates/ArchiveYearCard';
 import type { YearRecap } from '../../src/types';
-import { groupsFor, offeredFor, SUMMARY_GROUP, YEAR_GROUP } from '../../src/utils/templateConfig';
+import { groupsFor, offeredFor, SUMMARY_GROUP, YEAR_GROUP, YEAR_TEMPLATES } from '../../src/utils/templateConfig';
+import { YearMonthsCard } from '../../src/components/templates/YearMonthsCard';
+import { YearPaceCard } from '../../src/components/templates/YearPaceCard';
+import { paceGroupOf, type PaceRow } from '../../src/utils/jarPace';
 
 const rawData = loadRawDonations('tests/data/Zbir_short.csv');
 const { donations, withdrawals, currentBalance } = normalizeDonations(rawData);
@@ -43,6 +46,17 @@ const strip = (html: string) => html.replace(/<[^>]+>/g, ' ');
   check('Stats: size shares add up', shares.length === 3 && Math.abs(shares.reduce((a2, b) => a2 + b, 0) - 100) <= 1, shares.join());
   const none = renderToStaticMarkup(<DonationStatsCard aggregates={aggregates} format="post" hidden={new Set(['stats', 'range', 'sizes'])} />);
   check('Stats: parts can be removed', !none.includes('Найчастіший') && !none.includes('Половина') && !none.includes('За сумою'));
+}
+
+// ── Blurred donor amounts ──
+{
+  const amounts = aggregates.topDonors.slice(0, 5).map((d) => new Intl.NumberFormat('uk-UA').format(Math.round(d.amount)));
+  const plain = strip(renderToStaticMarkup(<TopDonorsCard aggregates={aggregates} format="post" mode="sum" />));
+  const blurred = strip(renderToStaticMarkup(<TopDonorsCard aggregates={aggregates} format="post" mode="sum" blurAmounts />));
+  check('Top donors: amounts shown by default', amounts.every((a) => plain.includes(a)));
+  check('Top donors: blurred, no real amount is in the card', amounts.every((a) => !blurred.includes(a + ' ₴')) && blurred.includes(aggregates.topDonors[0].name));
+  const sup = strip(renderToStaticMarkup(<ArchiveSupportersCard aggregates={aggregates} donations={donations} format="story" blurAmounts />));
+  check('Supporters: blurred, the top list keeps names but no sums', !sup.includes(amounts[0] + ' ₴') && sup.includes(aggregates.topDonors[0].name));
 }
 
 // ── Progress card ──
@@ -158,6 +172,39 @@ check('No lone ₴ artifacts', allCards.every((h) => !/>\s*₴\s*</.test(h.repla
   check('Modes: a year leads with its own card, and gets no single-project wrap-ups', groupsFor('year')[0].id === YEAR_GROUP && offeredFor('archive-year', 'year') && !offeredFor('final-report', 'year') && !offeredFor('archive-journey', 'year') && offeredFor('report', 'year'));
   check('Modes: the year card is for a year only', !offeredFor('archive-year', 'archive') && !offeredFor('archive-year', 'project'));
   check('Modes: a closed project gets no calls to give', !offeredFor('urgency', 'archive') && !offeredFor('concrete-ask', 'archive') && offeredFor('thank-you', 'archive'));
+  check('Modes: «Динаміка зборів» is for active jars only', offeredFor('campaigns-chart', 'project') && !offeredFor('campaigns-chart', 'year') && !offeredFor('campaigns-chart', 'archive') && !groupsFor('year').some((g) => g.ids.includes('campaigns-chart') && offeredFor('campaigns-chart', 'year')));
+}
+
+// ── A year's «Як надходили гроші» and «Темп зборів» ──
+{
+  const text = (html: string) => strip(html).replace(/ /g, ' ').replace(/\s+/g, ' ');
+  check('Modes: a year gets «Як надходили гроші» and «Темп зборів», not «Активність за днями»', offeredFor('year-months', 'year') && offeredFor('year-pace', 'year') && !offeredFor('daily-activity', 'year') && YEAR_TEMPLATES.includes('year-months') && YEAR_TEMPLATES.includes('year-pace'));
+  check('Modes: they are a year’s alone; active and closed jars keep «Активність за днями»', !offeredFor('year-months', 'project') && !offeredFor('year-pace', 'archive') && !offeredFor('year-months', 'ownJar') && offeredFor('daily-activity', 'project') && offeredFor('daily-activity', 'archive'));
+
+  const months = Array.from({ length: 12 }, (_, i) => ({ key: `2026-${String(i + 1).padStart(2, '0')}`, main: [0, 0, 0, 0, 0, 0, 10000, 30000, 0, 0, 0, 0][i], friendly: [0, 0, 0, 0, 0, 0, 0, 2000, 0, 0, 0, 0][i] }));
+  const quarters = [{ year: 2026, quarter: 3, amount: 42000, donations: 120, jars: 3 }];
+  const m = text(renderToStaticMarkup(<YearMonthsCard year={2026} months={months} quarters={quarters} format="story" />));
+  check('Months: title, the bars’ total, the quarter with its donations and jars', m.includes('Як надходили гроші') && m.includes('42 000 ₴') && m.includes('3 квартал') && m.includes('120 донатів') && m.includes('3 збори'), m.slice(0, 300));
+  check('Months: a legend when there are main and friendly jars', m.includes('основні збори') && m.includes('дружні банки'));
+  const mainOnly = text(renderToStaticMarkup(<YearMonthsCard year={2026} months={months.map((x) => ({ ...x, friendly: 0 }))} quarters={quarters} format="post" />));
+  check('Months: no legend with one kind of jar', !mainOnly.includes('основні збори'));
+  check('Months: chart and quarters can be removed', !text(renderToStaticMarkup(<YearMonthsCard year={2026} months={months} quarters={quarters} hidden={new Set(['chart', 'quarters'])} />)).match(/квартал|основні збори/));
+
+  const analysis = (id: string, name: string, totalAmount: number, days: number): PaceRow['c'] => ({
+    meta: { id, name, fileName: null, createdAt: 0, updatedAt: 0, summary: { totalAmount, donationCount: 10, firstDate: '2026-01-01', lastDate: '2026-01-02' } as never },
+    totalAmount, donationCount: 10, medianDonation: 100, days, avgPerDay: totalAmount / days, cumulativeByDay: [],
+  });
+  const rows: PaceRow[] = [
+    { c: analysis('a', 'Повільний основний', 10000, 50), kind: 'main' },
+    { c: analysis('b', 'Швидкий основний', 30000, 10), kind: 'main' },
+    { c: analysis('own:c', 'Дружня банка Олени', 3000, 3), kind: 'friendly' },
+  ];
+  check('Pace: main jars by default when there are both kinds; one kind → all', paceGroupOf(rows, undefined) === 'main' && paceGroupOf(rows.slice(0, 2), 'friendly') === 'all' && paceGroupOf(rows, 'friendly') === 'friendly');
+  const pace = text(renderToStaticMarkup(<YearPaceCard year={2026} rows={rows} group="main" format="story" />));
+  check('Pace: the group’s jars, fastest first, with ₴/day and length', pace.indexOf('Швидкий основний') < pace.indexOf('Повільний основний') && pace.includes('3 000 ₴/день') && pace.includes('10 днів') && !pace.includes('Дружня банка Олени'), pace.slice(0, 400));
+  check('Pace: typical pace and length are the group’s medians', pace.includes('Типовий темп') && pace.includes('1 600 ₴/день') && pace.includes('30 днів') && pace.includes('2026 · основні збори'));
+  const allPace = text(renderToStaticMarkup(<YearPaceCard year={2026} rows={rows} group="all" format="post" />));
+  check('Pace: all together marks each jar main or friendly', allPace.includes('Дружня банка Олени') && allPace.includes('дружня') && allPace.includes('основна') && allPace.includes('усі збори'));
 }
 
 console.log(failures === 0 ? '\nAll template checks passed.' : `\n${failures} check(s) FAILED`);

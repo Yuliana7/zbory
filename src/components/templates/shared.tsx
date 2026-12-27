@@ -81,6 +81,22 @@ export function NoWrap({ children, style }: { children: ReactNode; style?: CSSPr
   return <span style={{ whiteSpace: 'nowrap', ...style }}>{children}</span>;
 }
 
+/**
+ * The card's middle, between the header and the footer: it takes the room they leave and centres what is in
+ * it, so taking parts off a card leaves the rest in the middle of the image, not stuck to its top.
+ */
+export function CardBody({ gap, children }: { gap: number; children: ReactNode }) {
+  return <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap }}>{children}</div>;
+}
+
+/**
+ * A donor's amount the user chose not to show: a blurred stand-in of the same look. The real digits are never
+ * drawn, so nothing of them can be read back out of the exported image.
+ */
+export function HiddenAmount() {
+  return <span aria-hidden="true" style={{ whiteSpace: 'nowrap', filter: 'blur(12px)', opacity: 0.8 }}>8 888 ₴</span>;
+}
+
 /** UA flag accent bar pinned to the card's bottom edge — optional per card. */
 export function UAFlagBar({ show = true, height = 8 }: { show?: boolean; height?: number }) {
   if (!show) return null;

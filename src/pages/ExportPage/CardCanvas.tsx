@@ -32,6 +32,10 @@ import { raffleForCard } from '../../utils/raffles';
 import { applyElementScales } from '../../utils/elementScale';
 import { ReportCard } from '../../components/templates/ReportCard';
 import { CampaignsChartCard } from '../../components/templates/CampaignsChartCard';
+import { YearMonthsCard } from '../../components/templates/YearMonthsCard';
+import { YearPaceCard } from '../../components/templates/YearPaceCard';
+import { useYearCards } from '../../hooks/useYearCards';
+import { paceGroupOf } from '../../utils/jarPace';
 import { buildReport, datasetsToItems, type ReportPeriod } from '../../utils/campaignAnalytics';
 import { FORMAT_DIMS, type Format } from '../../utils/exportStack';
 
@@ -123,6 +127,7 @@ export function CardCanvas({ card, style, aggregates, goal, friends, raffles, it
           textOverrides={card.textOverrides}
           fontScale={style.fontScale}
           showRefunds={card.showRefunds}
+          blurAmounts={!!card.blurAmounts}
           bgOverride={bgOverride}
           hidden={hidden}
           safeZonePad={safeZonePad}
@@ -159,6 +164,7 @@ interface RendererProps {
   textOverrides: Record<string, string>;
   fontScale: number;
   showRefunds: boolean;
+  blurAmounts: boolean;
   bgOverride?: string;
   hidden: Set<string>;
   safeZonePad?: boolean;
@@ -172,7 +178,7 @@ interface RendererProps {
 
 // Multi-campaign templates keep their own default title — a saved single
 // campaign's name doesn't describe a combined report/comparison across jars.
-const MULTI_CAMPAIGN_TEMPLATES = new Set<TemplateType>(['report', 'campaigns-chart', 'archive-year']);
+const MULTI_CAMPAIGN_TEMPLATES = new Set<TemplateType>(['report', 'campaigns-chart', 'archive-year', 'year-months', 'year-pace']);
 
 function TemplateRenderer({
   templateId,
@@ -193,6 +199,7 @@ function TemplateRenderer({
   textOverrides,
   fontScale,
   showRefunds,
+  blurAmounts,
   bgOverride,
   hidden,
   safeZonePad,
@@ -211,6 +218,7 @@ function TemplateRenderer({
       ? { ...textOverrides, title: activeCampaignName }
       : textOverrides;
   const { t: tCamp } = useTranslation('campaigns');
+  const year = useYearCards();
   // Report period rides in textOverrides (key 'periodKey') so it survives
   // card persistence and batch export without a new CardState field.
   const periodKey = textOverrides['periodKey'] ?? 'all';
@@ -240,7 +248,7 @@ function TemplateRenderer({
     case 'milestone': return <MilestoneCard {...shared} goal={goal} />;
     case 'donors-count': return <DonorsCountCard {...shared} />;
     case 'urgency': return <UrgencyCard {...shared} goal={goal} />;
-    case 'top-donors': return <TopDonorsCard {...shared} mode="sum" />;
+    case 'top-donors': return <TopDonorsCard {...shared} mode="sum" blurAmounts={blurAmounts} />;
     case 'top-donors-count': return <TopDonorsCard {...shared} mode="count" />;
     case 'weekly-recap': return <WeeklyRecapCard {...shared} />;
     case 'speed': return <SpeedCard {...shared} />;
@@ -260,9 +268,12 @@ function TemplateRenderer({
     case 'friends-stats': return <FriendsStatsCard {...shared} friends={friends} />;
     case 'report': return report ? <ReportCard {...shared} report={report} periodLabel={periodLabel} /> : null;
     case 'campaigns-chart': return crossItems ? <CampaignsChartCard {...shared} items={crossItems} /> : null;
+    case 'year-months': return year ? <YearMonthsCard {...shared} year={year.year} months={year.months} quarters={year.quarters} /> : null;
+    // which jars are compared rides in textOverrides ('paceGroup'), like the report's period
+    case 'year-pace': return year && year.pace.length >= 2 ? <YearPaceCard {...shared} year={year.year} rows={year.pace} group={paceGroupOf(year.pace, textOverrides['paceGroup'])} /> : null;
     case 'friendly-jar': return ownJar ? <FriendlyJarCard {...shared} jar={ownJar} goal={goal} /> : null;
     case 'archive-journey': return <ArchiveJourneyCard {...shared} goal={goal} />;
-    case 'archive-supporters': return <ArchiveSupportersCard {...shared} donations={donations ?? []} />;
+    case 'archive-supporters': return <ArchiveSupportersCard {...shared} donations={donations ?? []} blurAmounts={blurAmounts} />;
     case 'archive-numbers': return <ArchiveNumbersCard {...shared} donations={donations ?? []} />;
     case 'archive-year': return yearRecap ? <ArchiveYearCard {...shared} recap={yearRecap} /> : null;
     default: {

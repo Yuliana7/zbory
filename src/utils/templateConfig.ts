@@ -218,6 +218,8 @@ export const TEMPLATE_TEXT_FIELDS: Record<TemplateType, TextFieldDef[]> = {
     { key: 'largeLabel' },
     { key: 'topLabel' },
   ],
+  'year-months': [{ key: 'title' }, { key: 'totalLabel' }, { key: 'mainLabel' }, { key: 'friendlyLabel' }],
+  'year-pace': [{ key: 'title' }, { key: 'typicalPaceLabel' }, { key: 'typicalLengthLabel' }, { key: 'perDayUnit' }],
   'archive-year': [
     { key: 'title' },
     { key: 'totalLabel' },
@@ -273,6 +275,8 @@ export const TEMPLATE_SUPPORTS_DATE_RANGE: Record<TemplateType, boolean> = {
   'archive-journey': false, // a closed project is told whole
   'archive-supporters': false,
   'archive-numbers': false,
+  'year-months': false, // a whole year
+  'year-pace': false,
   'archive-year': false, // a whole year
 };
 
@@ -307,6 +311,8 @@ export const TEMPLATE_REQUIRES_GOAL: Record<TemplateType, boolean> = {
   'archive-journey': false,
   'archive-supporters': false,
   'archive-numbers': false,
+  'year-months': false,
+  'year-pace': false,
   'archive-year': false,
 };
 
@@ -343,6 +349,8 @@ export const TEMPLATE_DEFAULT_FORMAT: Record<TemplateType, 'post' | 'story'> = {
   'archive-journey': 'story',
   'archive-supporters': 'story',
   'archive-numbers': 'story',
+  'year-months': 'story',
+  'year-pace': 'story',
   'archive-year': 'story',
 };
 
@@ -542,6 +550,8 @@ export const TEMPLATE_REMOVABLE_ELEMENTS: Record<TemplateType, RemovableElement[
   'archive-journey': [HEADER, el('hero', 'layout.hero'), el('chart', 'layout.chart'), el('milestones', 'layout.milestones'), UA_FLAG, GLOW],
   'archive-supporters': [HEADER, el('hero', 'layout.supportersHero'), el('bands', 'layout.bands'), el('top', 'layout.topDonors'), UA_FLAG, GLOW],
   'archive-numbers': [HEADER, el('hero', 'layout.hero'), el('grid', 'layout.numbersGrid'), UA_FLAG, GLOW],
+  'year-months': [HEADER, el('hero', 'layout.hero'), el('chart', 'layout.yearMonths'), el('quarters', 'layout.quarters'), UA_FLAG, GLOW],
+  'year-pace': [HEADER, el('typical', 'layout.typicalPace'), el('list', 'layout.paceList'), UA_FLAG, GLOW],
   'archive-year': [
     HEADER,
     el('hero', 'layout.hero'),
@@ -570,12 +580,17 @@ export const YEAR_GROUP = 'year';
 export const SUMMARY_TEMPLATES: TemplateType[] = ['final-report', 'archive-journey', 'archive-numbers', 'archive-supporters', 'friends-leaderboard', 'funds-flow'];
 /** A year of the archive: its own card first, then the reports across its projects and the cards that
  * read well for many projects at once. */
-export const YEAR_TEMPLATES: TemplateType[] = ['archive-year', 'report', 'campaigns-chart', 'archive-numbers', 'archive-supporters'];
-const ARCHIVE_ONLY: TemplateType[] = ['archive-journey', 'archive-supporters', 'archive-numbers', 'archive-year'];
+export const YEAR_TEMPLATES: TemplateType[] = ['archive-year', 'year-months', 'year-pace', 'report', 'archive-numbers', 'archive-supporters'];
+const ARCHIVE_ONLY: TemplateType[] = ['archive-journey', 'archive-supporters', 'archive-numbers', 'archive-year', 'year-months', 'year-pace'];
+/** A year's own cards: «Мій рік» and the two that tell the year by month and by pace. */
+const YEAR_ONLY: TemplateType[] = ['archive-year', 'year-months', 'year-pace'];
 /** One project's wrap-up: for a closed project, not for a year of them. */
 const ONE_PROJECT: TemplateType[] = ['final-report', 'archive-journey', 'funds-flow', 'progress', 'milestone', 'items-progress'];
-/** Calls to give that make no sense once a project is closed. */
-const NOT_FOR_ARCHIVE: TemplateType[] = ['urgency', 'concrete-ask', 'weekly-recap'];
+/** For a year, «Як надходили гроші» and «Темп зборів» tell what «Активність за днями» would, better. */
+const NOT_FOR_YEAR: TemplateType[] = ['daily-activity'];
+/** Calls to give that make no sense once a project is closed, and «Динаміка зборів», whose curves the year's
+ * own card and the analytics already tell better for closed projects. */
+const NOT_FOR_ARCHIVE: TemplateType[] = ['urgency', 'concrete-ask', 'weekly-recap', 'campaigns-chart'];
 
 export const TEMPLATE_GROUPS: TemplateGroup[] = [
   { id: 'progress', labelKey: 'groups.progress', icon: '📊', ids: ['progress', 'milestone', 'urgency', 'concrete-ask', 'funds-flow', 'final-report'] },
@@ -603,7 +618,7 @@ export const OWN_JAR_TEMPLATES: TemplateType[] = ['friendly-jar', 'items-puzzle'
 
 /** What several jars can show when none of them has donations, only amounts (friendly jars compared with
  * each other). */
-export const AMOUNTS_ONLY_TEMPLATES: TemplateType[] = ['campaigns-chart', 'progress', 'milestone', 'urgency', 'concrete-ask'];
+export const AMOUNTS_ONLY_TEMPLATES: TemplateType[] = ['campaigns-chart', 'year-months', 'year-pace', 'progress', 'milestone', 'urgency', 'concrete-ask'];
 
 /** The gallery's groups in the order to show them: a friendly jar's own card leads for a jar; a closed
  * project gets «Підсумок» first (and those cards aren't repeated in the other groups). */
@@ -620,8 +635,8 @@ export function groupsFor(mode: CardsMode): TemplateGroup[] {
 export function offeredFor(id: TemplateType, mode: CardsMode): boolean {
   if (mode === 'ownJar') return OWN_JAR_TEMPLATES.includes(id);
   if (id === 'friendly-jar' || id === 'items-puzzle') return false;
-  if (mode === 'year') return !NOT_FOR_ARCHIVE.includes(id) && !ONE_PROJECT.includes(id) && (!ARCHIVE_ONLY.includes(id) || YEAR_TEMPLATES.includes(id));
-  if (id === 'archive-year') return false;
+  if (mode === 'year') return !NOT_FOR_ARCHIVE.includes(id) && !ONE_PROJECT.includes(id) && !NOT_FOR_YEAR.includes(id) && (!ARCHIVE_ONLY.includes(id) || YEAR_TEMPLATES.includes(id));
+  if (YEAR_ONLY.includes(id)) return false;
   if (mode === 'archive') return !NOT_FOR_ARCHIVE.includes(id);
   return !ARCHIVE_ONLY.includes(id);
 }

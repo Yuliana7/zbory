@@ -1,3 +1,7 @@
+import { YearMonthsCard } from '../components/templates/YearMonthsCard';
+import { YearPaceCard } from '../components/templates/YearPaceCard';
+import { useYearCards } from '../hooks/useYearCards';
+import { paceGroupOf } from '../utils/jarPace';
 import { useRef, useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppContext } from '../context/AppContext';
@@ -81,6 +85,7 @@ export function GalleryPage() {
   const hasFriends = (app.friends ?? []).some((f) => f.raised > 0);
   const hasClosedFriends = (app.friends ?? []).some((f) => f.closed && f.raised > 0);
   const isMulti = (app.campaignDatasets?.length ?? 0) >= 2;
+  const yearCards = useYearCards();
   const visibleIds = (ids: TemplateType[]) =>
     ids.filter((id) => {
       if (!offeredFor(id, mode)) return false;
@@ -91,6 +96,7 @@ export function GalleryPage() {
       if (id === 'emoji-cloud') return hasEmojis;
       if (id === 'comments') return previewComments.length > 0;
       if (id === 'report' || id === 'campaigns-chart') return isMulti;
+      if (id === 'year-pace') return (yearCards?.pace.length ?? 0) >= 2;
       if (id === 'friends-leaderboard' || id === 'friends-stats') return hasFriends;
       if (id === 'friends-closed') return hasClosedFriends;
       const raffleKind = raffleKindOf(id);
@@ -271,6 +277,7 @@ function TemplatePreview({ id, aggregates, goal, friends, raffles, items, donati
     () => (campaignDatasets && campaignDatasets.length >= 2 ? datasetsToItems(campaignDatasets) : null),
     [campaignDatasets],
   );
+  const yearCards = useYearCards();
   const previewReport = useMemo(() => (crossItems ? buildReport(crossItems, { kind: 'all' }, yearRecap?.unstated) : null), [crossItems, yearRecap]);
 
   useEffect(() => {
@@ -333,6 +340,8 @@ function TemplatePreview({ id, aggregates, goal, friends, raffles, items, donati
           {id === 'archive-supporters' && <ArchiveSupportersCard aggregates={aggregates} donations={donations} format="post" />}
           {id === 'archive-numbers' && <ArchiveNumbersCard aggregates={aggregates} donations={donations} format="post" />}
           {id === 'archive-year' && yearRecap && <ArchiveYearCard recap={yearRecap} aggregates={aggregates} format="post" />}
+          {id === 'year-months' && yearCards && <YearMonthsCard year={yearCards.year} months={yearCards.months} quarters={yearCards.quarters} format="post" />}
+          {id === 'year-pace' && yearCards && yearCards.pace.length >= 2 && <YearPaceCard year={yearCards.year} rows={yearCards.pace} group={paceGroupOf(yearCards.pace, undefined)} format="post" />}
         </div>
       )}
     </div>
