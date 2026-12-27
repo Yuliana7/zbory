@@ -1,3 +1,7 @@
+import type { CampaignDataset, YearRecap } from '../types';
+import { normalizeDonations } from './csvParser';
+import { isFriendlyDataset } from './ownJars';
+
 /** A year of the archive month by month: how much came into its main and its friendly jars, and the quarters. */
 
 export type JarKind = 'main' | 'friendly';
@@ -73,4 +77,28 @@ export function yearMonths(year: number, jars: YearJar[]): { months: MonthBar[];
       .map(({ ids, ...q }) => ({ ...q, jars: ids.size }))
       .sort((a, b) => a.year - b.year || a.quarter - b.quarter),
   };
+}
+
+/**
+ * The jars of a year of the archive for yearMonths: each compared jar by its kind (friendly jars feeding
+ * another are left out, their money is in it), one jar when the year has a single statement, and the
+ * friendly jars with no statement by day.
+ */
+export function yearJarsOf({
+  recap,
+  datasets,
+  oneKind,
+  oneDonations,
+}: {
+  recap: YearRecap;
+  datasets: CampaignDataset[] | null | undefined;
+  oneKind: JarKind;
+  oneDonations: Array<{ timestamp: Date; amount: number }>;
+}): YearJar[] {
+  const counted = (datasets ?? []).filter((d) => !d.feeds);
+  const jars: YearJar[] = counted.length
+    ? counted.map((d) => ({ id: d.id, kind: isFriendlyDataset(d) ? 'friendly' : 'main', donations: normalizeDonations(d.rawData).donations, days: d.days }))
+    : [{ id: 'one', kind: oneKind, donations: oneDonations }];
+  recap.unstated.forEach((j, i) => jars.push({ id: `unstated:${i}`, kind: 'friendly', donations: [], days: j.days }));
+  return jars;
 }

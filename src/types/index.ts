@@ -297,6 +297,8 @@ export type TemplateType =
   | 'friends-stats'
   | 'report'
   | 'campaigns-chart'
+  | 'year-months'
+  | 'year-pace'
   | 'friendly-jar'
   | 'archive-journey'
   | 'archive-supporters'

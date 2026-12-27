@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CampaignDataset } from '../../types';
-import { analyzeCampaigns, datasetsToItems, type CampaignAnalysis } from '../../utils/campaignAnalytics';
+import type { CampaignAnalysis } from '../../utils/campaignAnalytics';
 import { formatCurrency } from '../../utils/dataAggregator';
 import { CAMPAIGN_COLORS } from '../../utils/campaignColors';
-import { isFriendlyDataset } from '../../utils/ownJars';
+import { median, paceRows, type PaceGroup, type PaceKind } from '../../utils/jarPace';
 
 const formatIsoDate = (iso: string) => {
   const [y, m, d] = iso.split('-');
@@ -14,8 +14,8 @@ const formatIsoDate = (iso: string) => {
 const PAGE_SIZE = 5;
 const plain = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 0 });
 
-type Kind = 'main' | 'friendly';
-type Group = Kind | 'all';
+type Kind = PaceKind;
+type Group = PaceGroup;
 const SORTS = ['perDay', 'days', 'total', 'median', 'donations', 'newest'] as const;
 type Sort = (typeof SORTS)[number];
 
@@ -28,12 +28,6 @@ const sortValue: Record<Sort, (c: CampaignAnalysis) => number | string> = {
   newest: (c) => c.meta.summary.firstDate,
 };
 
-const median = (values: number[]) => {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-};
-
 // a main jar is indigo and a friendly one amber, as when jars are added (MonobankAddJars)
 const KIND_PILL: Record<Kind, string> = { main: 'bg-indigo-100 text-indigo-800', friendly: 'bg-amber-100 text-amber-800' };
 
@@ -44,10 +38,7 @@ const KIND_PILL: Record<Kind, string> = { main: 'bg-indigo-100 text-indigo-800',
  */
 export function CrossCampaignSection({ datasets }: { datasets: CampaignDataset[] }) {
   const { t } = useTranslation('campaigns');
-  const rows = useMemo(() => {
-    const friendly = new Set(datasets.filter(isFriendlyDataset).map((d) => d.id));
-    return analyzeCampaigns(datasetsToItems(datasets)).campaigns.map((c) => ({ c, kind: (friendly.has(c.meta.id) ? 'friendly' : 'main') as Kind }));
-  }, [datasets]);
+  const rows = useMemo(() => paceRows(datasets), [datasets]);
   const colorOf = (id: string) => CAMPAIGN_COLORS[datasets.findIndex((d) => d.id === id) % CAMPAIGN_COLORS.length];
 
   const counts: Record<Group, number> = {

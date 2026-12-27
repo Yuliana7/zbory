@@ -303,5 +303,39 @@
     "biggestLabel": "Найбільший збір",
     "goalsLabel": "Цілей досягнуто",
     "thanks": "Дякую кожному, хто був поруч цього року 💙💛"
+  },
+  "year-months": {
+    "title": "Як надходили гроші",
+    "totalLabel": "за рік, усі збори й дружні банки",
+    "mainLabel": "основні збори",
+    "friendlyLabel": "дружні банки",
+    "quarter": "{{quarter}} квартал",
+    "donations_one": "{{count}} донат",
+    "donations_few": "{{count}} донати",
+    "donations_many": "{{count}} донатів",
+    "donations_other": "{{count}} донату",
+    "jars_one": "{{count}} збір",
+    "jars_few": "{{count}} збори",
+    "jars_many": "{{count}} зборів",
+    "jars_other": "{{count}} збору"
+  },
+  "year-pace": {
+    "title": "Темп зборів",
+    "typicalPaceLabel": "Типовий темп",
+    "typicalLengthLabel": "Типова тривалість",
+    "perDayUnit": "₴/день",
+    "group_main": "основні збори",
+    "group_friendly": "дружні банки",
+    "group_all": "усі збори",
+    "kind_main": "основна",
+    "kind_friendly": "дружня",
+    "days_one": "{{count}} день",
+    "days_few": "{{count}} дні",
+    "days_many": "{{count}} днів",
+    "days_other": "{{count}} дня",
+    "donations_one": "{{count}} донат",
+    "donations_few": "{{count}} донати",
+    "donations_many": "{{count}} донатів",
+    "donations_other": "{{count}} донату"
   }
 }

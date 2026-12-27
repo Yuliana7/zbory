@@ -49,6 +49,9 @@ import { FontScalePanel } from './panels/FontScalePanel';
 import { DateRangePanel } from './panels/DateRangePanel';
 import { RefundsPanel } from './panels/RefundsPanel';
 import { AmountsPanel } from './panels/AmountsPanel';
+import { PaceGroupPanel } from './panels/PaceGroupPanel';
+import { useYearCards } from '../../hooks/useYearCards';
+import { paceGroupOf } from '../../utils/jarPace';
 import { ElementsEditorOverlay } from './panels/ElementsEditorOverlay';
 import { GoalPanel } from './panels/GoalPanel';
 import { ReportPeriodPanel } from './panels/ReportPeriodPanel';
@@ -278,6 +281,8 @@ function ExportPageInner() {
   const hasClosedFriends = (app.friends ?? []).some((f) => f.closed && f.raised > 0);
   const mode = cardsModeOf(app);
   const noDonations = app.aggregates?.donationCount === 0;
+  const yearCards = useYearCards();
+  const yearPaceJars = yearCards?.pace.length ?? 0;
   const addableGroups = useMemo(() => {
     const available = (id: TemplateType) => {
       if (!offeredFor(id, mode)) return false;
@@ -288,6 +293,7 @@ function ExportPageInner() {
       if (id === 'emoji-cloud') return (commentInsights?.topEmojis.length ?? 0) > 0;
       if (id === 'comments') return personalComments.length > 0;
       if (id === 'report' || id === 'campaigns-chart') return crossItems != null;
+      if (id === 'year-pace') return yearPaceJars >= 2;
       if (id === 'friends-leaderboard' || id === 'friends-stats') return hasFriends;
       if (id === 'friends-closed') return hasClosedFriends;
       const raffleKind = raffleKindOf(id);
@@ -297,7 +303,7 @@ function ExportPageInner() {
     return groupsFor(mode).map((g) => ({ ...g, ids: g.ids.filter(available) })).filter(
       (g) => g.ids.length > 0,
     );
-  }, [commentInsights, personalComments, crossItems, hasFriends, hasClosedFriends, app.raffles, app.items, app.goal, app.ownJar, noDonations, mode]);
+  }, [commentInsights, personalComments, crossItems, hasFriends, hasClosedFriends, app.raffles, app.items, app.goal, app.ownJar, noDonations, mode, yearPaceJars]);
 
   // Ceil, not round: previewClipRef clips the scaled-down card at exactly
   // these pixel dimensions. Rounding down even by a fraction of a pixel made
@@ -635,6 +641,14 @@ function ExportPageInner() {
               itemIds={card.itemIds}
               layout={card.itemsLayout}
               onChange={updateCard}
+            />
+          )}
+
+          {templateId === 'year-pace' && yearCards && yearCards.pace.some((r) => r.kind === 'main') && yearCards.pace.some((r) => r.kind === 'friendly') && (
+            <PaceGroupPanel
+              group={paceGroupOf(yearCards.pace, card.textOverrides['paceGroup'])}
+              rows={yearCards.pace}
+              onChange={(g) => updateCard({ textOverrides: { ...card.textOverrides, paceGroup: g } })}
             />
           )}
 
