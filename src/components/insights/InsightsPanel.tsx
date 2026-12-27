@@ -11,6 +11,7 @@ import { FriendsChart } from './FriendsChart';
 import { RafflesCard } from './RafflesCard';
 import { ItemsCard } from './ItemsCard';
 import { TotalRaisedCard } from './TotalRaisedCard';
+import { OwnNameLine } from './OwnNameSheet';
 
 interface InsightsPanelProps {
   insights: Insight[];
@@ -32,9 +33,14 @@ interface InsightsPanelProps {
   /** leave out the insight cards (typical donation, best day, time of day, duration): a year of the
    * archive, whose friendly jars may have no donations behind their money */
   hideInsightCards?: boolean;
+  /** a year of the archive: «Витрачено» and «На рахунку» come only from the main jars' statements read with
+   * the token, and its last 30 days say nothing about a year, so the money-out stats and the day chart go */
+  archiveYear?: boolean;
+  /** a year of the archive, all together: its money by month and quarter, in place of the jars' lines by campaign day */
+  yearChart?: ReactNode;
 }
 
-export function InsightsPanel({ insights, aggregates, commentInsights, campaignDatasets, friends, renew, goal, hero, untold, hideInsightCards }: InsightsPanelProps) {
+export function InsightsPanel({ insights, aggregates, commentInsights, campaignDatasets, friends, renew, goal, hero, untold, hideInsightCards, archiveYear, yearChart }: InsightsPanelProps) {
   const { t } = useTranslation('insights');
 
   const msPerDay = 1000 * 60 * 60 * 24;
@@ -70,12 +76,15 @@ export function InsightsPanel({ insights, aggregates, commentInsights, campaignD
 
         {/* Comparing jars by campaign day has no place on the calendar of the day-by-day page,
             so it stays here; a single jar's all-time line lives on that page. */}
-        {duration > 1 && (campaignDatasets?.length ?? 0) >= 2 && (
+        {yearChart}
+        {!yearChart && duration > 1 && (campaignDatasets?.length ?? 0) >= 2 && (
           <CumulativeChart aggregates={aggregates} datasets={campaignDatasets ?? null} />
         )}
 
         {/* Charts section */}
-        <CampaignCharts aggregates={aggregates} untold={untold} onExpand={() => dispatch({ type: 'INSIGHTS_VIEW', payload: 'daily' })} />
+        {!archiveYear && (
+          <CampaignCharts aggregates={aggregates} untold={untold} onExpand={() => dispatch({ type: 'INSIGHTS_VIEW', payload: 'daily' })} />
+        )}
 
         {/* Regular insight cards */}
         {!hideInsightCards && insights.slice(1).map((insight, i) => (
@@ -147,6 +156,7 @@ export function InsightsPanel({ insights, aggregates, commentInsights, campaignD
                     {t('audience.thank')}
                     <span className="text-amber-500 font-semibold">→</span>
                   </button>}
+                  <OwnNameLine />
                 </div>
               )}
 

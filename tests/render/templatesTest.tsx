@@ -150,7 +150,7 @@ check('No lone ₴ artifacts', allCards.every((h) => !/>\s*₴\s*</.test(h.repla
     biggest: { name: 'На авто для евакуації', total: 300000 }, goals: { set: 2, reached: 1 }, unstated: [],
   };
   const year = text(renderToStaticMarkup(<ArchiveYearCard recap={recap} aggregates={agg} format="story" />));
-  check('Year: its title, total, projects, donors and friendly jars', year.includes('Мій 2026') && year.includes('451 000 ₴') && year.includes('зборів') && year.includes('22') && year.includes('дружніх банок'), year.slice(0, 300));
+  check('Year: its title, total, projects, donors and friendly jars', year.includes('Мій 2026') && year.includes('451 000 ₴') && year.includes('зборів') && year.includes('21') && year.includes('дружніх банок'), year.slice(0, 300));
   check('Year: the busiest month, the biggest project, goals reached', year.includes('жовтень') && year.includes('На авто для евакуації') && year.includes('1 / 2'));
   check('Year: thanks in a story, not in a square post', year.includes('Дякую кожному') && !text(renderToStaticMarkup(<ArchiveYearCard recap={recap} format="post" />)).includes('Дякую кожному'));
   const quiet = text(renderToStaticMarkup(<ArchiveYearCard recap={{ ...recap, friendJars: 0, goals: { set: 0, reached: 0 } }} format="story" />));

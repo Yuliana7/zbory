@@ -1,4 +1,5 @@
 import type { Donation, Withdrawal, Aggregates } from '../types';
+import { SELF_DONATION } from './csvParser';
 
 /** What a jar raised with refunds left out, as its analytics count it: what's on it now plus what was
  * taken out. Refunds never show as rows, only as a balance lower than the donations add up to. */
@@ -126,6 +127,8 @@ export function aggregateDonations(
       anonymousDonations++;
       continue;
     }
+    // the jar owner's own top-ups are a donation but not a donor, as in every other donor count
+    if (donation.donor === SELF_DONATION) continue;
     const key = normalizeDonorKey(donation.donor!);
     const existing = donorMap.get(key);
     if (existing) {

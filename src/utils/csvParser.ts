@@ -1,6 +1,7 @@
 import Papa from 'papaparse';
 import type { RawDonation, Donation, Withdrawal } from '../types';
 import { kyivWallClockToUnix, rowTimestamp } from './timestamps';
+import { isOwnName } from './ownName';
 
 export interface NormalizeResult {
   donations: Donation[];
@@ -145,6 +146,7 @@ export const SELF_DONATION = 'Власний внесок';
  * - "Від: Назар Гнідь" -> "Назар Гнідь"
  * - "З чорної картки" -> SELF_DONATION (self-donation from owner's card)
  * - "З залізної картки" -> SELF_DONATION (self-donation)
+ * - "Від: <the user's own name>" -> SELF_DONATION (ownName.ts)
  * - "🐈" -> "🐈" (anonymous emoji donors)
  */
 function extractDonorName(info: string): string | undefined {
@@ -159,6 +161,8 @@ function extractDonorName(info: string): string | undefined {
   // Check if it starts with "Від:" (From:)
   if (info.startsWith('Від:')) {
     const name = info.substring(4).trim();
+    // the owner topping up from another bank or card: their own, not a donor's (see ownName.ts)
+    if (name && isOwnName(name)) return SELF_DONATION;
     return name || undefined;
   }
 

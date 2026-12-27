@@ -28,3 +28,4 @@ export * from './UndoIcon';
 export * from './GiftIcon';
 export * from './LockIcon';
 export * from './ChartIcon';
+export * from './MoreIcon';

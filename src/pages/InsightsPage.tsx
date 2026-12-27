@@ -17,6 +17,10 @@ import { DailyPage } from '../components/insights/DailyPage';
 import { ArrowLeftIcon, ArrowRightIcon } from '../icons';
 import { GoalReachedCard } from '../components/archive/GoalReachedCard';
 import { CloseProjectSheet } from '../components/archive/CloseProjectSheet';
+import { YearMonthsChart } from '../components/insights/YearMonthsChart';
+import { useOwnNamesVersion } from '../hooks/useOwnNamesVersion';
+import { isFriendlyDataset } from '../utils/ownJars';
+import { yearMonths, type YearJar } from '../utils/yearMonths';
 
 export function InsightsPage() {
   const { t } = useTranslation('insights');
@@ -38,15 +42,19 @@ export function InsightsPage() {
 
   // Multi mode: «Разом» (the global merged pipeline) or one jar, recomputed locally
   const datasets = app.campaignDatasets;
+  // donors are read with the user's own names: what is worked out from the jars here follows them
+  const namesVersion = useOwnNamesVersion();
   const [viewId, setViewId] = useState<string>('merged');
   const perJar = useMemo(() => {
-    if (!datasets || viewId === 'merged') return null;
+    // a year of the archive is read as one: always all its jars
+    if (!datasets || viewId === 'merged' || app.yearRecap) return null;
     const ds = datasets.find((d) => d.id === viewId);
     if (!ds) return null;
     const { donations, withdrawals, currentBalance } = normalizeDonations(ds.rawData);
     const aggregates = aggregateWithDays(donations, withdrawals, currentBalance, ds.days);
     return { dataset: ds, aggregates, donations, withdrawals, insights: generateInsights(aggregates, t), commentInsights: analyzeComments(donations) };
-  }, [datasets, viewId, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- namesVersion: see above
+  }, [datasets, viewId, t, app.yearRecap, namesVersion]);
 
   const isMerged = !perJar;
   // a year of the archive: its friendly jars with no statement, day by day from the app's own readings
@@ -57,6 +65,29 @@ export function InsightsPage() {
   const untold = perJar ? perJar.dataset.days : app.yearRecap ? yearExtra : comparedExtra;
   // money without donations behind it says nothing about a typical donation or the best day
   const hasUntold = perJar ? !!perJar.dataset.days : comparedExtra.length > 0;
+  // a year of the archive by month: main and friendly jars apart, the friendly jars with no statement by day
+  const yearByMonth = useMemo(() => {
+    const recap = app.yearRecap;
+    if (!recap) return null;
+    const jars: YearJar[] = counted.length
+      ? counted.map((d) => ({ id: d.id, kind: isFriendlyDataset(d) ? 'friendly' : 'main', donations: normalizeDonations(d.rawData).donations, days: d.days }))
+      : // one jar with a statement: a saved project, or one of the user's friendly jars
+        [{ id: 'one', kind: app.activeCampaignId ? 'main' : 'friendly', donations: app.donations ?? [] }];
+    recap.unstated.forEach((j, i) => jars.push({ id: `unstated:${i}`, kind: 'friendly', donations: [], days: j.days }));
+    return yearMonths(recap.year, jars);
+  }, [app.yearRecap, counted, app.activeCampaignId, app.donations]);
+  // «День за днем» opened on a month of the year's chart
+  const [dailyRange, setDailyRange] = useState<{ from: string; to: string } | undefined>(undefined);
+  const inDaily = app.insightsView === 'daily';
+  useEffect(() => {
+    if (!inDaily) setDailyRange(undefined);
+  }, [inDaily]);
+  const openMonth = (key: string) => {
+    const [y, m] = key.split('-').map(Number);
+    const lastDay = new Date(y, m, 0).getDate();
+    setDailyRange({ from: `${key}-01`, to: `${key}-${String(lastDay).padStart(2, '0')}` });
+    dispatch({ type: 'INSIGHTS_VIEW', payload: 'daily' });
+  };
   const onlyAmounts = datasets?.filter((d) => d.days && d.rawData.length === 0) ?? [];
   const feeding = datasets?.filter((d) => d.feeds) ?? [];
 
@@ -70,7 +101,8 @@ export function InsightsPage() {
       repeatDonors: attachCampaignCounts(app.commentInsights.repeatDonors, counted),
       topDonorsBySum: attachCampaignCounts(app.commentInsights.topDonorsBySum, counted),
     };
-  }, [isMerged, datasets, counted, app.commentInsights]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- namesVersion: see above
+  }, [isMerged, datasets, counted, app.commentInsights, namesVersion]);
 
   const invalidRows = useMemo(
     () =>
@@ -109,6 +141,7 @@ export function InsightsPage() {
         donations={perJar?.donations ?? app.donations ?? []}
         withdrawals={perJar?.withdrawals ?? app.withdrawals ?? []}
         extra={untold}
+        initialRange={dailyRange}
       />
     );
   }
@@ -138,8 +171,8 @@ export function InsightsPage() {
         </div>
       </div>
       
-      {/* Multi mode: merged vs per-jar view */}
-      {datasets && datasets.length >= 2 && (
+      {/* Multi mode: merged vs per-jar view (not in a year of the archive, which is all its jars) */}
+      {datasets && datasets.length >= 2 && !year && (
         <div className="mb-6 flex flex-wrap gap-1 p-1 bg-gray-50 border border-gray-200 rounded-xl w-fit">
           {[{ id: 'merged', name: tC('viewMerged') }, ...datasets].map((v) => (
             <button
@@ -179,7 +212,8 @@ export function InsightsPage() {
       )}
 
       {/* Cross-campaign analytics — only in multi mode, on the merged view */}
-      {isMerged && datasets && datasets.length >= 2 && (
+      {/* a year has it under its total and months (see yearChart) */}
+      {isMerged && !year && datasets && datasets.length >= 2 && (
         <div className="mt-6 mb-6">
           <CrossCampaignSection datasets={datasets} />
         </div>
@@ -195,6 +229,15 @@ export function InsightsPage() {
         untold={untold}
         goal={perJar ? perJar.dataset.goal : app.goal}
         hideInsightCards={(!!year && isMerged) || hasUntold}
+        archiveYear={!!year}
+        yearChart={
+          yearByMonth ? (
+            <>
+              <YearMonthsChart months={yearByMonth.months} quarters={yearByMonth.quarters} onMonth={openMonth} />
+              {datasets && datasets.length >= 2 && <CrossCampaignSection datasets={datasets} />}
+            </>
+          ) : undefined
+        }
       />
       {tokenSheet}
       {closing && <CloseProjectSheet renew={renew} onCancel={() => setClosing(false)} />}
