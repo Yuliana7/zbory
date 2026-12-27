@@ -8,17 +8,20 @@ export interface SheetAction {
   label: string;
   Icon: ComponentType<IconProps>;
   onClick: () => void;
+  /** a small line under the label */
+  note?: string;
 }
 
 interface ActionsSheetProps {
   title: string;
   actions: SheetAction[];
-  deleteLabel: string;
-  onDelete: () => void;
+  /** leave both out for a menu with nothing to delete */
+  deleteLabel?: string;
+  onDelete?: () => void;
   onClose: () => void;
 }
 
-/** «Редагувати»: what can be done to a jar, main or friendly. A bottom sheet on phones, a centered card on
+/** «Редагувати»: what can be done to a jar, main or friendly (also the archive's «⋯» menu). A bottom sheet on phones, a centered card on
  * larger screens. Anything heavy is a full screen of its own — this only chooses which one. */
 export function ActionsSheet({ title, actions, deleteLabel, onDelete, onClose }: ActionsSheetProps) {
   const { t } = useTranslation('campaigns');
@@ -48,17 +51,21 @@ export function ActionsSheet({ title, actions, deleteLabel, onDelete, onClose }:
       >
         <p className="px-3 pt-3 pb-2 text-sm font-semibold text-gray-900 truncate">{title}</p>
         <ul>
-          {actions.map(({ key, label, Icon, onClick }) => (
+          {actions.map(({ key, label, Icon, onClick, note }) => (
             <li key={key}>
               <button
                 onClick={onClick}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-left text-base text-gray-800 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+                className={`w-full flex gap-3 px-3 py-3 rounded-xl text-left text-base text-gray-800 hover:bg-gray-50 active:bg-gray-100 transition-colors ${note ? 'items-start' : 'items-center'}`}
               >
-                <Icon className="w-5 h-5 text-gray-400 shrink-0" />
-                {label}
+                <Icon className={`w-5 h-5 text-gray-400 shrink-0 ${note ? 'mt-0.5' : ''}`} />
+                <span className="min-w-0">
+                  {label}
+                  {note && <span className="mt-0.5 block text-xs leading-snug text-gray-500">{note}</span>}
+                </span>
               </button>
             </li>
           ))}
+          {onDelete && deleteLabel && (
           <li className="mt-1 pt-1 border-t border-gray-100">
             <button
               onClick={onDelete}
@@ -68,6 +75,7 @@ export function ActionsSheet({ title, actions, deleteLabel, onDelete, onClose }:
               {deleteLabel}
             </button>
           </li>
+          )}
         </ul>
         <button
           onClick={onClose}

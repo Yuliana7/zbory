@@ -74,9 +74,10 @@ check('Comments: empty hint when nothing picked', html.includes('Оберіть 
 // ── Unique donors vs donations ──
 import { DonorsCountCard } from '../../src/components/templates/DonorsCountCard';
 {
-  // Independent expectation from raw data: distinct names with letters, case-insensitive
+  // Independent expectation from raw data: distinct names with letters, case-insensitive; the owner's own
+  // top-ups («З чорної картки») are donations but not a donor
   const named = donations.filter((d) => d.donor && /[\p{L}\p{N}]/u.test(d.donor));
-  const expectedUnique = new Set(named.map((d) => d.donor!.toLowerCase().trim().replace(/\s+/g, ' '))).size;
+  const expectedUnique = new Set(named.filter((d) => d.donor !== 'Власний внесок').map((d) => d.donor!.toLowerCase().trim().replace(/\s+/g, ' '))).size;
   const expectedAnon = donations.length - named.length;
   check(`uniqueDonors = ${expectedUnique} distinct names`, aggregates.uniqueDonors === expectedUnique, `got ${aggregates.uniqueDonors}`);
   check(`anonymousDonations = ${expectedAnon} (🐈 etc.)`, aggregates.anonymousDonations === expectedAnon, `got ${aggregates.anonymousDonations}`);

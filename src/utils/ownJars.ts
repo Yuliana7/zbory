@@ -159,6 +159,9 @@ export function withStatementHistory(jar: OwnJar, now: number = Date.now()): Own
 }
 
 /** A jar's statement as one of the datasets a set of statements is loaded from (the year's cards). */
+/** One of the user's own friendly jars among the jars being compared (its id is `own:…`), not a project. */
+export const isFriendlyDataset = (d: CampaignDataset): boolean => d.id.startsWith('own:');
+
 export const ownJarDataset = (jar: OwnJar): CampaignDataset | null =>
   jar.statement && ownJarDonationCount(jar) > 0 ? { id: `own:${jar.id}`, name: jar.name || '—', rawData: jar.statement } : null;
 

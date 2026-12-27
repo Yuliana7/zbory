@@ -7,6 +7,7 @@ import { normalizeDonations } from '../utils/csvParser';
 import { aggregateDonations, aggregateWithDays, getCampaignDuration } from '../utils/dataAggregator';
 import { generateInsights } from '../utils/insightGenerator';
 import { analyzeComments } from '../utils/commentAnalyzer';
+import { useOwnNamesVersion } from '../hooks/useOwnNamesVersion';
 import { fmtUah } from '../utils/friendJars';
 import { formatWhen } from '../utils/friendsRefresh';
 import { forecast, growth } from '../utils/friendInsights';
@@ -37,7 +38,8 @@ export function OwnJarInsightsPage({ jar }: { jar: OwnJar }) {
   const onRead = useCallback((read: OwnJar[]) => read.forEach(update), [update]);
   const renew = useOwnJarsRenew(jars, onRead, { auto: true });
 
-  // the donations' numbers, when there are any
+  // the donations' numbers, when there are any; read again when the user's own names change
+  const namesVersion = useOwnNamesVersion();
   const told = useMemo(() => {
     if (ownJarDonationCount(jar) === 0) return null;
     const { donations, withdrawals, currentBalance } = normalizeDonations(jar.statement!);
@@ -45,7 +47,8 @@ export function OwnJarInsightsPage({ jar }: { jar: OwnJar }) {
     // the rest of the money, on the days the app read it from Monobank
     const days = untoldDays(jar);
     return { donations, withdrawals, aggregates, days, all: aggregateWithDays(donations, withdrawals, currentBalance, days), insights: generateInsights(aggregates, t), comments: analyzeComments(donations) };
-  }, [jar, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- namesVersion: the donors are read with the names
+  }, [jar, t, namesVersion]);
 
   if (told && state.app.insightsView === 'daily') {
     return <DailyPage aggregates={told.all} donations={told.donations} withdrawals={told.withdrawals} extra={told.days} />;

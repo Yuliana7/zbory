@@ -1,5 +1,6 @@
 import type { RawDonation } from '../types';
 import { rowTimestamp, unixToKyivWallClock } from './timestamps';
+import { rememberOwnName } from './ownName';
 
 // Monobank personal API (https://api.monobank.ua/docs). The user's token is
 // passed straight through to monobank and never stored or logged by the app —
@@ -172,8 +173,10 @@ interface FetchJarsOptions {
 
 export async function fetchJars(token: string, { deps = {}, signal, onWait }: FetchJarsOptions = {}): Promise<MonoJar[]> {
   const info = await paced('client-info', deps, signal, onWait, () =>
-    request<{ jars?: MonoJar[] }>('/personal/client-info', token.trim(), deps, signal),
+    request<{ name?: string; jars?: MonoJar[] }>('/personal/client-info', token.trim(), deps, signal),
   );
+  // the token's owner: their name in their jars' statements is their own top-up, not a donor (ownName.ts)
+  rememberOwnName(info.name);
   return info.jars ?? [];
 }
 

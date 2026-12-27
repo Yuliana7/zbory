@@ -358,6 +358,8 @@ export interface AppState {
   aggregates: Aggregates | null;
   insights: Insight[] | null;
   commentInsights: CommentInsights | null;
+  /** money known only by day that the analytics were built with (a year's friendly jars with no statement) */
+  extraDays?: Array<{ date: string; amount: number }>;
   // The editing stack: one or more templates selected in the gallery
   selectedTemplates: TemplateType[] | null;
   // Gallery UI state — persisted so navigating to export and back keeps it

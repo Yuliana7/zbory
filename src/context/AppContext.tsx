@@ -3,6 +3,7 @@ import {
   useContext,
   useReducer,
   useCallback,
+  useEffect,
   useRef,
   type ReactNode,
   type Dispatch,
@@ -37,6 +38,7 @@ import { manualRowsToRawDonations } from '../utils/csvExporter';
 import { aggregateWithDays } from '../utils/dataAggregator';
 import { generateInsights } from '../utils/insightGenerator';
 import { analyzeComments } from '../utils/commentAnalyzer';
+import { useOwnNamesVersion } from '../hooks/useOwnNamesVersion';
 import { saveSession, updateSessionFriends, clearSession, loadSession } from '../utils/session';
 import { saveCampaign, getCampaignMeta, loadCampaignData, type CampaignMeta } from '../utils/campaignStore';
 import { mergeRawDonations, type MergeResult } from '../utils/mergeDonations';
@@ -149,9 +151,11 @@ export type AppAction =
         aggregates: Aggregates;
         insights: Insight[];
         commentInsights: CommentInsights | null;
+        extraDays?: Array<{ date: string; amount: number }>;
         goal?: number;
       };
     }
+  | { type: 'DONORS_REFRESHED'; payload: { donations: Donation[]; aggregates: Aggregates; insights: Insight[]; commentInsights: CommentInsights | null } }
   | { type: 'TEMPLATES_SELECTED'; payload: TemplateType[]; range?: { from: string; to: string } }
   | { type: 'GALLERY_UI'; payload: { selection?: TemplateType[]; openGroups?: string[] } }
   | { type: 'STACK_UPDATED'; payload: { cards: CardState[]; style: SharedStyle } }
@@ -251,6 +255,10 @@ function appReducer(state: FullState, action: AppAction): FullState {
         ...state,
         app: { ...state.app, activeCampaignId: action.payload.id, activeCampaignName: action.payload.name },
       };
+
+    // the user's own names changed: the same rows, with their own top-ups no longer anyone's donations
+    case 'DONORS_REFRESHED':
+      return { ...state, app: { ...state.app, ...action.payload } };
 
     case 'PROCEED_TO_INSIGHTS':
       return {
@@ -410,10 +418,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
         aggregates,
         insights: generateInsights(aggregates, tInsights),
         commentInsights: analyzeComments(donations),
+        extraDays,
       };
     },
     [tInsights],
   );
+
+  // The user's own names changed (ownName.ts): who is a donor is read again from the same rows
+  const ownNames = useOwnNamesVersion();
+  const namesSeen = useRef(ownNames);
+  useEffect(() => {
+    if (namesSeen.current === ownNames) return;
+    namesSeen.current = ownNames;
+    const { rawData, aggregates, withdrawals, currentBalance, extraDays } = stateRef.current.app;
+    if (!rawData || !aggregates) return;
+    const { donations } = normalizeDonations(rawData);
+    dispatch({ type: 'DONORS_REFRESHED', payload: { donations, ...buildAnalytics(donations, withdrawals ?? [], currentBalance, extraDays ?? []) } });
+  }, [ownNames, buildAnalytics]);
 
   // The one way data enters a project: whatever the source, the rows are saved to the library
   // straight away (a new project gets a name of its own, renamed later from «Редагувати») and the

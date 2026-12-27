@@ -6,12 +6,14 @@ import { listCampaigns, setArchivedGoalReached, type CampaignMeta } from '../../
 import { listOwnJars, goalPct, ownJarDataset, setOwnJarGoalReached } from '../../utils/ownJars';
 import { ARCHIVE_PAGE_SIZE, archiveYears, goalsUnsaid, inYear, isArchived, matchesName, ownJarsOnTheirOwn, yearRecap, yearSummary } from '../../utils/archive';
 import { fmtUah, pageOf } from '../../utils/friendJars';
-import { ArchiveIcon, ChartIcon, LockIcon, SpinnerIcon } from '../../icons';
-import { TopAction } from '../TopAction';
+import { ArchiveIcon, ArrowRightIcon, DownloadIcon, LockIcon, MoreIcon, PlusIcon, SpinnerIcon, UploadIcon, UsersIcon } from '../../icons';
+import { ActionsSheet } from '../upload/ActionsSheet';
+import { OwnNameSheet } from '../insights/OwnNameSheet';
 import { Pager, SearchBox } from '../ListControls';
 import { ImportStatementsSheet } from './ImportStatementsSheet';
 import { YearGoalsSheet, type UnsaidGoal } from './YearGoalsSheet';
 import { BackupControls } from '../upload/BackupControls';
+import { useBackup } from '../../hooks/useBackup';
 
 const shortDate = (ms: number) => new Date(ms).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' });
 const daysBetween = (first: string, last: string) =>
@@ -24,6 +26,7 @@ const MONTHS = ['січ', 'лют', 'бер', 'кві', 'тра', 'чер', 'л�
 export function ArchiveList() {
   const { t } = useTranslation('archive');
   const { t: tCommon } = useTranslation();
+  const { t: tCampaigns } = useTranslation('campaigns');
   const { dispatch, handleLoadCampaigns } = useAppContext();
   const [opening, setOpening] = useState(false);
   const [campaigns, setCampaigns] = useState<CampaignMeta[] | null>(null);
@@ -34,12 +37,16 @@ export function ArchiveList() {
   const [jarPage, setJarPage] = useState(0);
   const [importing, setImporting] = useState(false);
   const [askingGoals, setAskingGoals] = useState<UnsaidGoal[] | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const { t: tI } = useTranslation('insights');
 
   const load = useCallback(() => {
     listCampaigns().then((all) => setCampaigns(all.filter(isArchived))).catch(() => setCampaigns([]));
     listOwnJars().then((all) => setJars(all.filter(isArchived))).catch(() => setJars([]));
   }, []);
   useEffect(load, [load]);
+  const backup = useBackup({ onRestored: load, onJarsRestored: load });
 
   // jars added from statements: show the newest year they went under
   const imported = (added: number[]) => {
@@ -73,7 +80,8 @@ export function ArchiveList() {
             {t('import.fromEmpty')}
           </button>
         </div>
-        {importSheet}
+        {naming && <OwnNameSheet onClose={() => setNaming(false)} />}
+      {importSheet}
         {/* a new device: bring everything back from a copy */}
         <BackupControls hasProjects={false} onRestored={load} onJarsRestored={load} />
       </div>
@@ -138,9 +146,9 @@ export function ArchiveList() {
 
   return (
     <div className="max-w-3xl mx-auto pb-8 space-y-5 animate-fade-in">
-      {/* the years, and the one way to add on the same line, like the active jars */}
+      {/* the years, and the archive's menu (adding from statements, the backup) on the same line */}
       <div className="flex items-center gap-2">
-      {/* many years scroll sideways, so «З виписок» stays on this line */}
+      {/* many years scroll sideways, so the menu stays on this line */}
       <div role="tablist" aria-label={t('list.yearLabel')} className="no-scrollbar -my-1 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1">
         {years.map((y) => (
           <button key={y} role="tab" aria-selected={shownYear === y} onClick={() => pickYear(y)} className={chip(shownYear === y)}>
@@ -153,12 +161,38 @@ export function ArchiveList() {
           </button>
         )}
       </div>
-        <TopAction onClick={() => setImporting(true)} label={t('import.open')} />
+        <button
+          onClick={() => setMenu(true)}
+          aria-label={t('menu.open')}
+          aria-haspopup="dialog"
+          className="shrink-0 flex h-10 w-10 items-center justify-center rounded-lg border border-indigo-200 bg-white text-indigo-600 hover:bg-indigo-50 transition-colors"
+        >
+          <MoreIcon className="h-5 w-5" />
+        </button>
       </div>
+      {backup.message && (
+        <p role="status" className={`rounded-xl px-4 py-3 text-sm ${backup.message.bad ? 'border border-red-200 bg-red-50 text-red-700' : 'border border-green-200 bg-green-50 text-green-800'}`}>
+          {backup.message.text}
+        </p>
+      )}
 
       {yearCampaigns.length + yearJars.length > 0 && (
         <section className="rounded-2xl bg-brand p-5 text-white space-y-4">
-          <p className="text-sm text-indigo-200">{shownYear === null ? t('list.allCard') : t('list.yearCard', { year: shownYear })}</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="min-w-0 text-sm text-indigo-200">{shownYear === null ? t('list.allCard') : t('list.yearCard', { year: shownYear })}</p>
+            {shownYear !== null && yearCampaigns.length + yearStatements.length > 0 && (
+              <button
+                onClick={makeYearCards}
+                disabled={opening}
+                aria-label={t('list.yearDetailsLabel', { year: shownYear })}
+                // white on the brand gradient in both themes: plain white/alpha, nothing that flips
+                className="-my-1 -mr-1 flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-sm font-semibold text-white hover:bg-white/25 disabled:opacity-70 transition-colors"
+              >
+                {opening ? t('list.yearCardsOpening') : t('list.yearDetails')}
+                {opening ? <SpinnerIcon className="h-4 w-4 animate-spin" /> : <ArrowRightIcon className="h-4 w-4" />}
+              </button>
+            )}
+          </div>
           <p className="text-4xl font-extrabold tracking-tight">{fmtUah(summary.total)} ₴</p>
           <div className="grid grid-cols-3 gap-2">
             {[
@@ -197,16 +231,6 @@ export function ArchiveList() {
         </section>
       )}
 
-      {shownYear !== null && yearCampaigns.length + yearStatements.length > 0 && (
-        <button
-          onClick={makeYearCards}
-          disabled={opening}
-          className="-mt-1 flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-3 text-sm font-semibold text-indigo-600 shadow-sm hover:bg-indigo-50 disabled:opacity-60 transition-colors"
-        >
-          {opening ? <SpinnerIcon className="h-4 w-4 animate-spin" /> : <ChartIcon className="h-4 w-4" />}
-          {opening ? t('list.yearCardsOpening') : t('list.yearCards', { year: shownYear })}
-        </button>
-      )}
 
       {yearCampaigns.length + yearJars.length > ARCHIVE_PAGE_SIZE / 2 && (
         <SearchBox
@@ -292,8 +316,21 @@ export function ArchiveList() {
       )}
 
       {yearCampaigns.length + yearJars.length === 0 && <p className="py-6 text-center text-sm text-gray-500">{t('list.nothingThisYear')}</p>}
-      {/* one file with everything, the archive and the active jars, to restore on another device */}
-      <BackupControls hasProjects onRestored={load} onJarsRestored={load} />
+      {backup.input}
+      {menu && (
+        <ActionsSheet
+          title={t('menu.title')}
+          actions={[
+            { key: 'import', label: t('menu.import'), note: t('menu.importNote'), Icon: PlusIcon, onClick: () => { setMenu(false); setImporting(true); } },
+            // one file with everything, the archive and the active jars, to restore on another device
+            { key: 'backup', label: tCampaigns('backup.create'), note: `${backup.lastNote}. ${tCampaigns('backup.hint')}`, Icon: DownloadIcon, onClick: () => { setMenu(false); void backup.create(); } },
+            { key: 'restore', label: tCampaigns('backup.restore'), Icon: UploadIcon, onClick: () => { setMenu(false); backup.pickRestore(); } },
+            // the owner's top-ups under their own name: theirs, not a donor's
+            { key: 'ownName', label: tI('ownName.open'), Icon: UsersIcon, onClick: () => { setMenu(false); setNaming(true); } },
+          ]}
+          onClose={() => setMenu(false)}
+        />
+      )}
       {importSheet}
       {askingGoals && shownYear !== null && (
         <YearGoalsSheet year={shownYear} items={askingGoals} onDone={(a) => void goalsAnswered(a)} onCancel={() => setAskingGoals(null)} />

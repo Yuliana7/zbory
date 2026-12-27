@@ -1,6 +1,6 @@
 import { PlusIcon } from '../icons';
 
-/** The page's one way to add, top right: «Додати банку» on the active jars, «З виписок» in the archive. */
+/** The page's one way to add, top right: «Додати банку» on the active jars. */
 export function TopAction({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button

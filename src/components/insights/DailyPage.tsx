@@ -20,6 +20,8 @@ interface DailyPageProps {
   withdrawals: Withdrawal[];
   /** money known only by day (a year's friendly jars with no statement): in the bars and totals, not the donations */
   extra?: DayAmount[];
+  /** the period to open on (YYYY-MM-DD), within the fundraiser; the last 30 days if left out */
+  initialRange?: { from: string; to: string };
 }
 
 /** A bar's dates: a day, a week («6–12.10») or a month («жовт. 2026»). */
@@ -296,14 +298,18 @@ function WeekHourMap({ grid }: { grid: number[][] }) {
 }
 
 /** The fundraiser day by day: any period, how it compares with the one before, and what happened on each day. */
-export function DailyPage({ aggregates, donations, withdrawals, extra = NO_EXTRA }: DailyPageProps) {
+export function DailyPage({ aggregates, donations, withdrawals, extra = NO_EXTRA, initialRange }: DailyPageProps) {
   const { t } = useTranslation('insights');
   const { t: tc } = useTranslation();
   const { state, handleTemplateSelect } = useAppContext();
   const first = dayKey(aggregates.firstDate);
   const last = dayKey(aggregates.lastDate);
   const clampFrom = (key: string) => (key < first ? first : key);
-  const [range, setRange] = useState(() => ({ from: clampFrom(addDays(last, -29)), to: last }));
+  const [range, setRange] = useState(() =>
+    initialRange
+      ? { from: clampFrom(initialRange.from), to: initialRange.to > last ? last : initialRange.to }
+      : { from: clampFrom(addDays(last, -29)), to: last },
+  );
   const [mode, setMode] = useState<'bars' | 'total'>('bars');
 
   const days = useMemo(() => daysInRange(donations, withdrawals, range.from, range.to, extra), [donations, withdrawals, range, extra]);

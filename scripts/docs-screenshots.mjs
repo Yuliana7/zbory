@@ -151,7 +151,7 @@ await openProject(page); await top(page);
 await shot(page, '06-analytics');
 await toY(page, 'Друзі збору'); await shot(page, '07-analytics-friends');
 await toY(page, 'Розіграші'); await shot(page, '32-analytics-raffles');
-await page.evaluate(() => { const c = [...document.querySelectorAll('main p')].find((p) => p.textContent.includes('Хто тримає збір')); if (c) window.scrollTo(0, c.getBoundingClientRect().top + scrollY - 120); }); await page.waitForTimeout(300);
+await page.evaluate(() => { const c = [...document.querySelectorAll('main p')].find((p) => p.textContent.includes('Ваші донатери')); if (c) window.scrollTo(0, c.getBoundingClientRect().top + scrollY - 120); }); await page.waitForTimeout(300);
 await shot(page, '08-analytics-audience');
 
 await top(page); await page.waitForTimeout(200);
@@ -270,7 +270,8 @@ for (let i = 0; i < 24; i++) {
   const day = String(1 + Math.floor(i * 1.2)).padStart(2, '0');
   rows.splice(1, 0, `${day}.09.${year} ${String(9 + (i % 12)).padStart(2, '0')}:15,За посиланням,${amount}.00,UAH,"Від: ${names[i % 5]}",,${balance}.00,UAH`);
 }
-await page.getByRole('button', { name: 'З виписок' }).click(); await page.waitForTimeout(400);
+await page.getByRole('button', { name: 'Меню архіву', exact: true }).click(); await page.waitForTimeout(300);
+await page.getByRole('dialog').getByRole('button', { name: /^Додати з виписок/ }).click(); await page.waitForTimeout(400);
 await page.locator('[role=dialog] input[type=file]').setInputFiles({ name: `Jar_statement_29.09.${year}.csv`, mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n'), 'utf8') });
 await page.waitForTimeout(900);
 await page.locator('[role=dialog] li input[placeholder="Назва банки"]').fill('Банка для «На рації»'); await page.waitForTimeout(200);
@@ -279,7 +280,7 @@ await page.getByRole('dialog').getByRole('button', { name: 'Скасувати' 
 
 // a year: its analytics, then «Мій рік»
 await top(page);
-await page.getByRole('button', { name: /аналітика й картки/ }).click(); await page.waitForTimeout(2500); await top(page);
+await page.getByRole('button', { name: /^Детальніше про \d+ рік/ }).click(); await page.waitForTimeout(2500); await top(page);
 await shot(page, '41-year-analytics');
 await page.getByRole('button', { name: 'Шаблони' }).last().click(); await page.waitForTimeout(800);
 await page.locator('main button', { hasText: 'Мій рік' }).filter({ hasText: 'Використати шаблон' }).first().click(); await page.waitForTimeout(1300); await top(page);

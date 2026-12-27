@@ -97,7 +97,7 @@ Adding jars from the Monobank API has its own [step-by-step guide](#importing-fr
 - **One Оновити** on the total reads the main jar's statement and every linked helper jar in parallel, then saves once, so the page can't drift out of sync. Jars entered by hand can't be read, so the report names them.
 - A daily chart of donations and withdrawals for up to the last 30 days. **Детальніше** opens **День за днем**: any period compared with the one before, bars or a running total. A bar is a day (up to 31 days), a calendar week (up to about three months) or a calendar month, with an explicit **Дні · Тижні · Місяці** switch; tap a bar for that day's breakdown (amount, donors, hours, comments) or that week's or month's (totals, its days, its best day). Plus a weekday × hour map of when people donate, and a shortcut to a card for that period. The «На рахунку» / refunds figures appear only when there are withdrawals or refunds.
 - Repeat donors and most generous donors; anonymous donations are counted but kept out of the lists.
-- **«Хто тримає збір»:** how much of the jar the regular donors and the top three carry, with a one-tap shortcut to a thank-you template.
+- **«Ваші донатери»:** how much of the jar the regular donors and the top three carry, with a one-tap shortcut to a thank-you template.
 - Goal: shown as progress on the templates.
 - **Refund detection** — Monobank doesn't list refunds in the statement; the app infers them from balance vs. donations vs. withdrawals.
 
