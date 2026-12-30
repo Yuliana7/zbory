@@ -19,7 +19,7 @@ export function BackupControls({ hasProjects, onRestored, onJarsRestored }: { ha
         {hasProjects && <button onClick={backup.create} className={link}>{t('backup.create')}</button>}
         <button onClick={backup.pickRestore} className={link}>{t('backup.restore')}</button>
         {backup.input}
-        <button onClick={() => setNaming(true)} className={link}>{tI('ownName.open')}</button>
+        {hasProjects && <button onClick={() => setNaming(true)} className={link}>{tI('ownName.open')}</button>}
       </div>
       {naming && <OwnNameSheet onClose={() => setNaming(false)} />}
       {hasProjects && <p>{backup.lastNote} · {t('backup.hint')}</p>}

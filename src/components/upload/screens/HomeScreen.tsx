@@ -168,9 +168,9 @@ export function HomeScreen({ onFile, onMonobank, onManual, onAction }: HomeScree
           )}
         </div>
       ) : (
-        <EmptyState options={options} />
+        <EmptyState options={options} onRestored={(all) => setCampaigns(all.filter((c) => !isArchived(c)))} onJarsRestored={loadOwnJars} />
       )}
-      {loaded && <BackupControls hasProjects={hasAnything} onRestored={(all) => setCampaigns(all.filter((c) => !isArchived(c)))} onJarsRestored={loadOwnJars} />}
+      {hasAnything && <BackupControls hasProjects={hasAnything} onRestored={(all) => setCampaigns(all.filter((c) => !isArchived(c)))} onJarsRestored={loadOwnJars} />}
     </div>
   );
 }

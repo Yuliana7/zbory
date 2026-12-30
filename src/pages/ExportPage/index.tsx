@@ -370,6 +370,16 @@ function ExportPageInner() {
               <span className="ml-2 text-gray-400">{t('stack.cardOf', { current: safeCurrent + 1, total: cards.length })}</span>
             )}
           </div>
+          {/* the big download button sits under the controls, two screens down on a phone */}
+          <button
+            onClick={handleExport}
+            disabled={isExporting}
+            aria-label={t('downloadTop')}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:bg-indigo-400"
+          >
+            {isExporting ? <SpinnerIcon className="h-4 w-4 animate-spin" /> : <DownloadIcon className="h-4 w-4" />}
+            PNG
+          </button>
         </div>
       </div>
 

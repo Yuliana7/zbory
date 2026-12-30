@@ -1,4 +1,4 @@
-import { useState, useRef, ChangeEvent } from 'react';
+import { useState, useRef, ChangeEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isValidCSVFile, formatFileSize } from '../../utils/csvParser';
 import { SpinnerIcon, UploadIcon } from '../../icons';
@@ -10,11 +10,13 @@ interface FileUploadProps {
   fullWidth?: boolean;
   /** a secondary button, when another way in leads */
   secondary?: boolean;
+  /** draws the trigger itself (e.g. a row of «Додати банку»); the checks and the error stay here */
+  trigger?: (open: () => void, isLoading: boolean) => ReactNode;
 }
 
 /** A single upload button — most users are on mobile, where drag-and-drop
  * doesn't apply, so this just opens the native file picker. */
-export function FileUpload({ onFileSelect, isLoading = false, fullWidth = false, secondary = false }: FileUploadProps) {
+export function FileUpload({ onFileSelect, isLoading = false, fullWidth = false, secondary = false, trigger }: FileUploadProps) {
   const { t } = useTranslation('upload');
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -52,6 +54,7 @@ export function FileUpload({ onFileSelect, isLoading = false, fullWidth = false,
         disabled={isLoading}
       />
 
+      {trigger ? trigger(handleClick, isLoading) : (
       <button onClick={handleClick} disabled={isLoading} className={`${secondary ? 'btn-secondary' : 'btn-primary'} flex items-center justify-center gap-2`}>
         {isLoading ? (
           <>
@@ -65,6 +68,7 @@ export function FileUpload({ onFileSelect, isLoading = false, fullWidth = false,
           </>
         )}
       </button>
+      )}
 
       {error && <p className="mt-2 text-xs text-red-600 text-center">{error}</p>}
     </div>

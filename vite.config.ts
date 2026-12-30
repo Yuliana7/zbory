@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -28,6 +29,32 @@ function reminderFiles(): Plugin {
         if (!time) return next()
         res.setHeader('Content-Type', 'text/calendar; charset=utf-8')
         res.end(icsFor(time))
+      })
+    },
+  }
+}
+
+// The in-app guide reads docs/USER_GUIDE.uk.md, and its screenshots are served from guide/: copied there at
+// build time, served from docs/screenshots in dev. They are not precached (5+ MB), only kept once seen.
+function guideScreenshots(): Plugin {
+  const dir = 'docs/screenshots'
+  return {
+    name: 'guide-screenshots',
+    generateBundle() {
+      for (const file of readdirSync(dir).filter((f) => f.endsWith('.jpg'))) this.emitFile({ type: 'asset', fileName: `guide/${file}`, source: readFileSync(`${dir}/${file}`) })
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const m = /\/guide\/([\w-]+\.jpg)$/.exec(req.url ?? '')
+        if (!m) return next()
+        try {
+          const body = readFileSync(`${dir}/${m[1]}`)
+          res.setHeader('Content-Type', 'image/jpeg')
+          res.end(body)
+        } catch {
+          res.statusCode = 404
+          res.end()
+        }
       })
     },
   }
@@ -68,6 +95,7 @@ export default defineConfig({
   plugins: [
     react(),
     reminderFiles(),
+    guideScreenshots(),
     contentSecurityPolicy(),
     VitePWA({
       registerType: 'prompt',
@@ -133,6 +161,12 @@ export default defineConfig({
             urlPattern: ({ url }: { url: URL }) => /\/fonts\/(montserrat|nunito|playfair|oswald|caveat)-[\w-]+\.woff2$/.test(url.pathname),
             handler: 'CacheFirst',
             options: { cacheName: 'card-fonts', expiration: { maxEntries: 20 }, cacheableResponse: { statuses: [0, 200] } }
+          },
+          // the guide's screenshots: fetched when a chapter is opened, then there offline too
+          {
+            urlPattern: ({ url }: { url: URL }) => /\/guide\/[\w-]+\.jpg$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'guide-screenshots', expiration: { maxEntries: 60 }, cacheableResponse: { statuses: [0, 200] } }
           },
           // Google Fonts - cache first
           {
