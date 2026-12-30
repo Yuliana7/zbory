@@ -28,8 +28,10 @@ check('filter: an empty range counts 0 donations but the card keeps the whole ca
 check('filter: an open end counts to the last donation', donationsInRange(donations, '2026-11-06', '').length === 2);
 
 check('iso: a day round-trips through a local date', dateToIso(isoToDate('2026-03-29')) === '2026-03-29' && isoToDate('2026-03-29').getHours() === 0);
-check('format: a range in one month', formatDateRange('2026-11-06', '2026-11-13') === '6–13 лист. 2026 р.');
-check('format: a backwards range reads forwards', formatDateRange('2026-11-13', '2026-11-06') === '6–13 лист. 2026 р.');
+// ICU versions differ in the spaces around the range dash (Node 24 «6 – 13», Node 26 «6–13»), browsers too
+const tight = (s: string) => s.replace(/\s*–\s*/g, '–');
+check('format: a range in one month', tight(formatDateRange('2026-11-06', '2026-11-13')) === '6–13 лист. 2026 р.');
+check('format: a backwards range reads forwards', tight(formatDateRange('2026-11-13', '2026-11-06')) === '6–13 лист. 2026 р.');
 check('format: one day', formatDateRange('2026-11-06', '2026-11-06') === '6 лист. 2026 р.');
 check('format: nothing set', formatDateRange('', '') === '');
 
