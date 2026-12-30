@@ -139,10 +139,10 @@ function ExportPageInner() {
   const exportRef = useRef<HTMLDivElement>(null);
   const previewContainerRef = useRef<HTMLDivElement>(null);
   const previewClipRef = useRef<HTMLDivElement>(null);
-  const previewTopRef = useRef<HTMLDivElement>(null);
   const previewNavRef = useRef<HTMLDivElement>(null);
   const previewBgRef = useRef<HTMLDivElement>(null);
   const previewSpacerRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
   const bgInputRef = useRef<HTMLInputElement>(null);
   const touchStartX = useRef<number | null>(null);
 
@@ -193,7 +193,7 @@ function ExportPageInner() {
 
   const fullCardH = Math.ceil(dims.height * scale);
   useCollapsingPreview(
-    { box: previewContainerRef, spacer: previewSpacerRef, marker: previewTopRef, background: previewBgRef, card: previewClipRef, nav: previewNavRef },
+    { box: previewContainerRef, spacer: previewSpacerRef, background: previewBgRef, card: previewClipRef, nav: previewNavRef, panel: controlsRef },
     fullCardH,
     singleColumn,
   );
@@ -381,15 +381,12 @@ function ExportPageInner() {
         className="flex flex-col xl:grid xl:grid-cols-[1fr_340px] gap-8 items-stretch xl:items-start"
         style={{ position: 'relative', overflowAnchor: 'none' }}
       >
-        {/* Where the preview sits before it pins — marks the start of its collapse */}
-        <div ref={previewTopRef} className="xl:hidden -mb-8" style={{ height: 0 }} />
-
         {/* Preview. Collapsing moves nothing else on the page. Only what is visibly there takes touches
             (pointer-events on the background, card and nav): everything else keeps its full size in the
             layout and would otherwise sit invisibly over the controls behind it. See useCollapsingPreview. */}
         <div
           ref={previewContainerRef}
-          className={`relative flex flex-col items-center pointer-events-none ${singleColumn ? 'preview-collapse' : 'justify-center'}`}
+          className={`relative flex flex-col items-center pointer-events-none ${singleColumn ? '' : 'justify-center'}`}
           style={{ position: 'sticky', top: 'var(--safe-top)', zIndex: 100, padding: PREVIEW_PAD }}
         >
           <div ref={previewBgRef} data-pinned-preview className="preview-bg absolute inset-x-0 top-0 h-full bg-gray-100 rounded-2xl pointer-events-auto" />
@@ -511,7 +508,7 @@ function ExportPageInner() {
 
         {/* Sidebar. On a single column it is at least a screen tall minus the collapsed preview, so
             a short list of controls can still scroll the preview all the way down. */}
-        <div className="space-y-4" style={singleColumn ? { minHeight: `calc(100vh - ${Math.ceil(fullCardH * PREVIEW_MIN_SCALE) + 2 * PREVIEW_PAD_MIN + 32}px)` } : undefined}>
+        <div ref={controlsRef} className="space-y-4" style={singleColumn ? { minHeight: `calc(100vh - ${Math.ceil(fullCardH * PREVIEW_MIN_SCALE) + 2 * PREVIEW_PAD_MIN + 32}px)` } : undefined}>
           <FormatPanel
             open={openSections.has('format')}
             onToggle={() => toggleSection('format')}
