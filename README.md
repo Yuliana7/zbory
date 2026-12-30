@@ -246,9 +246,9 @@ To try the app without your own statement, upload `tests/data/Zbir_long.csv`.
 
 ### Deployment
 
-Pushes to `main` build and deploy to **Cloudflare Pages** (`zbory-app.pages.dev`) via `.github/workflows/deploy.yml`, with `wrangler pages deploy`. The build writes `_headers`, so the site gets its Content-Security-Policy and hardening headers as real HTTP headers. It needs two repository secrets: `CLOUDFLARE_API_TOKEN` (a token limited to *Cloudflare Pages: Edit*) and `CLOUDFLARE_ACCOUNT_ID`. The optional repository variable `CF_BEACON_TOKEN` turns on Cloudflare Web Analytics (page visits only, no cookies).
+**Cloudflare Pages** builds and deploys the site from this repository (its Git integration): every push to `main` goes to `zbory-app.pages.dev`, and every pull request gets its own preview address, posted on the PR. The build command is `npm run build:pages`, which runs lint and the render tests before `npm run build`, so a failing test never reaches the site. The build writes `_headers`, so the site gets its Content-Security-Policy and hardening headers as real HTTP headers. The optional build variable `CF_BEACON_TOKEN` turns on Cloudflare Web Analytics (page visits only, no cookies); use it rather than the dashboard's automatic analytics toggle, whose script the CSP would block. Each preview is its own address, so it starts with no saved data; the jar lookup Worker accepts previews.
 
-The same workflow still publishes the old address, `yuliana7.github.io/zbory/`, built with `ZBORY_BASE=/zbory/` and `ZBORY_MOVED_TO` set: there the app shows a «Ми переїхали» banner, because each address keeps its own data and people need to carry theirs over with a backup.
+`.github/workflows/deploy.yml` still publishes the old address, `yuliana7.github.io/zbory/`, built with `ZBORY_BASE=/zbory/` and `ZBORY_MOVED_TO` set: there the app shows a «Ми переїхали» banner, because each address keeps its own data and people need to carry theirs over with a backup.
 
 Releases are tagged `vX.Y.Z` with notes on GitHub; [CHANGELOG.md](CHANGELOG.md) lists what changed. The footer shows the version and links to its release.
 

@@ -1,7 +1,9 @@
-name: Deploy
+name: Deploy the old address
 
-# main goes to Cloudflare Pages (zbory-app.pages.dev). The old GitHub Pages address keeps getting the same
-# build under /zbory/ with a «Ми переїхали» banner, so people there can carry their data over.
+# Cloudflare Pages builds and deploys zbory-app.pages.dev itself (its Git integration: every push to main,
+# and a preview for every PR). This only keeps the old GitHub Pages address going, with the same build
+# under /zbory/ and a «Ми переїхали» banner, so people there can carry their data over. Remove it once
+# they have.
 on:
   push:
     branches: [main]
@@ -26,31 +28,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run test:render
-
-  cloudflare:
-    needs: check
-    runs-on: ubuntu-latest
-    environment:
-      name: cloudflare-pages
-      url: https://zbory-app.pages.dev/
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: 'npm'
-      - run: npm ci
-      - name: Build
-        run: npm run build
-        env:
-          # optional: Cloudflare Web Analytics (page visits only); unset means no beacon
-          CF_BEACON_TOKEN: ${{ vars.CF_BEACON_TOKEN }}
-      - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=zbory-app --branch=main --commit-dirty=true
 
   github-pages-build:
     needs: check

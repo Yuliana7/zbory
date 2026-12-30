@@ -3,4 +3,5 @@ main = "src/index.ts"
 compatibility_date = "2026-11-01"
 
 [vars]
-ALLOWED_ORIGINS = "https://zbory-app.pages.dev,https://yuliana7.github.io,http://localhost:5173"
+# the app, its PR previews (<hash>. or <branch>.), the old address during the move, the dev server
+ALLOWED_ORIGINS = "https://zbory-app.pages.dev,https://*.zbory-app.pages.dev,https://yuliana7.github.io,http://localhost:5173"
