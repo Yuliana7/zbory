@@ -6,7 +6,8 @@ import { useHelp } from './HelpContext';
 export function QuickStartOffer() {
   const { t } = useTranslation('help');
   const help = useHelp();
-  if (help.quickStartSeen) return null;
+  // the old address only sends people on: no welcome there
+  if (help.quickStartSeen || __MOVED_TO__) return null;
   return (
     <div className="mb-5 flex items-center gap-3 rounded-2xl bg-brand p-4 pr-2 text-white shadow-sm animate-fade-in">
       <SparklesIcon className="h-7 w-7 shrink-0" />

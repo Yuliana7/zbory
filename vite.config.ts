@@ -1,16 +1,22 @@
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { APP_URL, buildReminderIcs, reminderFile, reminderTimes } from './src/utils/reminder'
 import insights from './src/i18n/locales/uk/insights.json'
 
-// The app is deployed under this subpath — the manifest's start_url/scope/icon
-// paths must be prefixed with it explicitly, since vite-plugin-pwa does not
-// auto-derive them from `base` (only the manifest link + precached asset URLs
-// get that treatment). A root-absolute path here 404s once actually deployed.
-const BASE = '/zbory/'
+// Where the site lives. Cloudflare Pages serves it at the root of its own address; the old GitHub Pages
+// copy, kept only to tell people about the move, is built with ZBORY_BASE=/zbory/. The manifest's
+// start_url/scope/icon paths must be prefixed with it explicitly, since vite-plugin-pwa does not
+// auto-derive them from `base` (only the manifest link + precached asset URLs get that treatment).
+const BASE = process.env.ZBORY_BASE || '/'
+
+// Cloudflare Web Analytics: page visits only, no cookies, nothing about jars or donors. Off unless the
+// site token (public, it is in the page) is given at build time; anything but letters and digits is refused.
+const BEACON_TOKEN = process.env.CF_BEACON_TOKEN?.trim() ?? ''
+if (BEACON_TOKEN && !/^[A-Za-z0-9]+$/.test(BEACON_TOKEN)) throw new Error('CF_BEACON_TOKEN must be letters and digits only')
 
 // iPhones only offer «Add to Calendar» for a calendar file at a real https address (a data: link is
 // blocked outright and the share sheet just files it away), and the site has no server to make one,
@@ -65,19 +71,29 @@ function guideScreenshots(): Plugin {
 // its own or the user's (data: and blob:). So even if a donor's comment or a doctored backup ever made it
 // into the page as markup or a style, it could not run a script or send anything anywhere. GitHub Pages
 // can't send headers, so it goes in a meta tag; inline style attributes stay allowed, the cards use them.
+// Cloudflare Pages can, so the root build also writes _headers: the same policy, plus what a meta tag
+// can't say (no framing by other sites) and a few standard hardening headers.
 function contentSecurityPolicy(): Plugin {
+  let policy = ''
+  let outDir = 'dist'
   return {
     name: 'content-security-policy',
     apply: 'build',
+    configResolved(config) {
+      outDir = config.build.outDir
+    },
     transformIndexHtml(html) {
+      if (BEACON_TOKEN) {
+        html = html.replace('</body>', `  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${BEACON_TOKEN}"}'></script>\n  </body>`)
+      }
       const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`)
-      const policy = [
+      policy = [
         "default-src 'self'",
-        `script-src 'self' ${inline.join(' ')}`,
+        `script-src 'self' ${inline.join(' ')}${BEACON_TOKEN ? ' https://static.cloudflareinsights.com' : ''}`,
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob:",
         "font-src 'self' data:",
-        "connect-src 'self' data: blob: https://api.monobank.ua https://zbory-jar-lookup.zbory.workers.dev",
+        `connect-src 'self' data: blob: https://api.monobank.ua https://zbory-jar-lookup.zbory.workers.dev${BEACON_TOKEN ? ' https://cloudflareinsights.com' : ''}`,
         "worker-src 'self'",
         "manifest-src 'self'",
         "object-src 'none'",
@@ -86,12 +102,30 @@ function contentSecurityPolicy(): Plugin {
       ].join('; ')
       return html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`)
     },
+    writeBundle() {
+      if (BASE !== '/') return
+      const headers = [
+        '/*',
+        `  Content-Security-Policy: ${policy}; frame-ancestors 'none'`,
+        '  X-Frame-Options: DENY',
+        '  X-Content-Type-Options: nosniff',
+        '  Referrer-Policy: no-referrer',
+        '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+        '',
+      ].join('\n')
+      writeFileSync(join(outDir, '_headers'), headers)
+    },
   }
 }
 
 // https://vite.dev/config/
 export default defineConfig({
   base: BASE,
+  define: {
+    __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version),
+    // set on the old GitHub Pages copy: it shows where the app went
+    __MOVED_TO__: JSON.stringify(process.env.ZBORY_MOVED_TO ?? ''),
+  },
   plugins: [
     react(),
     reminderFiles(),

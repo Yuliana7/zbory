@@ -2,7 +2,7 @@
 
 **Turn a Monobank jar statement into a clear picture of your fundraiser — and into ready-to-post graphics for Instagram, Telegram and Stories.**
 
-**[Open the app → yuliana7.github.io/zbory](https://yuliana7.github.io/zbory/)** · **[Посібник для волонтерів (українською) →](docs/USER_GUIDE.uk.md)**
+**[Open the app → zbory-app.pages.dev](https://zbory-app.pages.dev/)** · **[Посібник для волонтерів (українською) →](docs/USER_GUIDE.uk.md)**
 
 > 🇺🇦 **Коротко:** веб-застосунок для волонтерів. Додайте свої банки через Monobank API (за персональним токеном — одразу і основні, і дружні), CSV-виписку або вручну — отримайте аналітику збору (хто і коли донатить, хто тримає збір) і готові шаблони для сторіс і дописів з вашим фоном, кольорами та текстами. Закриті збори лишаються в архіві за роками, з підсумками, виписками й картками «Мій рік». Усе працює у браузері, виписка нікуди не надсилається. Інтерфейс — українською.
 
@@ -160,7 +160,7 @@ Links are resolved by a small stateless worker (see `worker/`), because Monobank
 ### Everything else
 - **Help inside the app:** a «Вперше тут?» quick start on the first screen (four steps, dismissible), the full user guide by chapters with its screenshots, and backup and restore, all one tap away in the footer.
 - Installable **PWA**, works offline after the first visit, with an update prompt. The installed app paints the status-bar area in the app's indigo on both iOS and Android.
-- **Private by design:** no accounts, no analytics, and no backend apart from one stateless lookup (below) that stores nothing and never sees your statement or token. Your statement is parsed in the browser and stays there (localStorage for the last session, IndexedDB for saved fundraisers). The only outside calls are API import, renewing jars (by hand, or on opening the page if that's turned on), and resolving a pasted jar link through `worker/`.
+- **Private by design:** no accounts, no cookies, no tracking of what you do in the app (at most, anonymous page-visit counts from Cloudflare Web Analytics; never amounts, names, jars or comments), and no backend apart from one stateless lookup (below) that stores nothing and never sees your statement or token. Your statement is parsed in the browser and stays there (localStorage for the last session, IndexedDB for saved fundraisers). The only outside calls are API import, renewing jars (by hand, or on opening the page if that's turned on), and resolving a pasted jar link through `worker/`.
 - Self-hosted Inter font (Cyrillic included), so exported PNGs look the same on every device.
 
 ## How to use it
@@ -225,12 +225,12 @@ worker/             the Cloudflare Worker behind adding a jar by link
 
 ```bash
 npm install
-npm run dev          # http://localhost:5173/zbory/
+npm run dev          # http://localhost:5173/
 ```
 
 | Script | What it does |
 | --- | --- |
-| `npm run dev` | Vite dev server (the app is served under `/zbory/`) |
+| `npm run dev` | Vite dev server |
 | `npm run build` | Type-check, then production build into `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run docs:screenshots` | Retake the docs screenshots in WebKit, with made-up data (run `npx playwright install webkit` once first) |
@@ -246,7 +246,11 @@ To try the app without your own statement, upload `tests/data/Zbir_long.csv`.
 
 ### Deployment
 
-Pushes to `main` build and deploy to GitHub Pages via `.github/workflows/deploy.yml`. The app lives under a subpath, so `BASE` in `vite.config.ts` is `/zbory/` and the PWA manifest paths are prefixed with it — keep both in sync if the path changes.
+Pushes to `main` build and deploy to **Cloudflare Pages** (`zbory-app.pages.dev`) via `.github/workflows/deploy.yml`, with `wrangler pages deploy`. The build writes `_headers`, so the site gets its Content-Security-Policy and hardening headers as real HTTP headers. It needs two repository secrets: `CLOUDFLARE_API_TOKEN` (a token limited to *Cloudflare Pages: Edit*) and `CLOUDFLARE_ACCOUNT_ID`. The optional repository variable `CF_BEACON_TOKEN` turns on Cloudflare Web Analytics (page visits only, no cookies).
+
+The same workflow still publishes the old address, `yuliana7.github.io/zbory/`, built with `ZBORY_BASE=/zbory/` and `ZBORY_MOVED_TO` set: there the app shows a «Ми переїхали» banner, because each address keeps its own data and people need to carry theirs over with a backup.
+
+Releases are tagged `vX.Y.Z` with notes on GitHub; [CHANGELOG.md](CHANGELOG.md) lists what changed. The footer shows the version and links to its release.
 
 ## Roadmap
 

@@ -23,3 +23,4 @@ export function markQuickStartSeen(): void {
 export const guideImage = (file: string) => `${import.meta.env.BASE_URL}guide/${file}`;
 
 export const FEEDBACK_URL = 'https://github.com/Yuliana7/zbory/issues';
+export const RELEASES_URL = 'https://github.com/Yuliana7/zbory/releases';

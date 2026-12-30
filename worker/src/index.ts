@@ -9,7 +9,7 @@ const SHORT_ID = /^[A-Za-z0-9]{6,20}$/;
 const LONG_ID = /^[A-Za-z0-9_-]{12,64}$/;
 
 interface Env {
-  /** comma separated, e.g. "https://yuliana7.github.io,http://localhost:5173" */
+  /** comma separated, e.g. "https://zbory-app.pages.dev,http://localhost:5173" */
   ALLOWED_ORIGINS: string;
 }
 

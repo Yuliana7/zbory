@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { LockIcon } from '../../icons';
-import { FEEDBACK_URL } from '../../utils/quickStart';
+import { FEEDBACK_URL, RELEASES_URL } from '../../utils/quickStart';
 import { useHelp } from './HelpContext';
 
 /** The page's last band: the guide, the quick start, the backup and feedback, and what happens to the data.
@@ -24,6 +24,11 @@ export function Footer() {
         </p>
         <p className="mt-1">
           {t('footer.credit')} <span className="whitespace-nowrap">💙💛</span>
+        </p>
+        <p className="mt-1 text-xs text-gray-400">
+          <a href={`${RELEASES_URL}/tag/v${__APP_VERSION__}`} target="_blank" rel="noopener noreferrer" className="hover:text-gray-600">
+            {t('footer.version', { version: __APP_VERSION__ })}
+          </a>
         </p>
       </div>
     </footer>

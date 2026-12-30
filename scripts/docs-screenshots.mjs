@@ -44,10 +44,10 @@ const stub = async (ctx) => {
 };
 const seed = async (page) => page.evaluate(async () => {
   const NOW = Date.now(), DAY = 864e5;
-  const store = await import('/zbory/src/utils/campaignStore.ts');
-  const parser = await import('/zbory/src/utils/csvParser.ts');
-  const ts = await import('/zbory/src/utils/timestamps.ts');
-  const load = async (f, endDaysAgo = 0) => { const csv = await (await fetch(`/zbory/tests/data/${f}`)).text(); const raw = ts.withTimestamps(await parser.parseCSV(new File([csv], 'x.csv', { type: 'text/csv' }))); const shift = Math.floor(NOW / 1000) - 8 * 3600 - endDaysAgo * 86400 - Math.max(...raw.map((r) => r.ts)); return raw.map((r) => ({ ...r, ts: r.ts + shift })); };
+  const store = await import('/src/utils/campaignStore.ts');
+  const parser = await import('/src/utils/csvParser.ts');
+  const ts = await import('/src/utils/timestamps.ts');
+  const load = async (f, endDaysAgo = 0) => { const csv = await (await fetch(`/tests/data/${f}`)).text(); const raw = ts.withTimestamps(await parser.parseCSV(new File([csv], 'x.csv', { type: 'text/csv' }))); const shift = Math.floor(NOW / 1000) - 8 * 3600 - endDaysAgo * 86400 - Math.max(...raw.map((r) => r.ts)); return raw.map((r) => ({ ...r, ts: r.ts + shift })); };
   const h = (...p) => p.map(([d, raised]) => ({ at: NOW - d * DAY, raised }));
   const friends = [
     { id: 'f1', name: 'Оля К.', raised: 400, target: 1000, updatedAt: NOW - 11 * DAY },
@@ -63,13 +63,13 @@ const seed = async (page) => page.evaluate(async () => {
     { id: 'r1', kind: 'donors', prize: 'Павербанк', min: 200 },
   ];
   await store.saveCampaign({ name: 'На тепловізор', rawData: await load('Zbir_long.csv'), fileName: null, goal: 60000, friends, raffles, monobankJar: { id: 'demo1', title: 'На тепловізор', shortId: 'DemoMain01' }, monobankSyncedAt: NOW - 3 * 3600e3 });
-  const themes = await import('/zbory/src/utils/themeStore.ts');
-  const { DEFAULT_SHARED_STYLE } = await import('/zbory/src/utils/exportStack.ts');
-  const { PALETTES: PALETTES } = await import('/zbory/src/utils/palettes.ts').catch(() => ({}));
+  const themes = await import('/src/utils/themeStore.ts');
+  const { DEFAULT_SHARED_STYLE } = await import('/src/utils/exportStack.ts');
+  const { PALETTES: PALETTES } = await import('/src/utils/palettes.ts').catch(() => ({}));
   if (themes.saveTheme) { const list = PALETTES ?? []; for (const [i, name] of ['Звітний', 'Для сторіс'].entries()) await themes.saveTheme({ name, style: { ...DEFAULT_SHARED_STYLE, palette: list[i + 1] ?? DEFAULT_SHARED_STYLE.palette } }).catch((e) => console.log('theme', e)); }
   await store.saveCampaign({ name: 'На дрони', rawData: await load('Zbir_short.csv'), fileName: null, goal: 10000 });
   // one of the user's own friendly jars, from their Monobank (no statement: amount and goal only)
-  const own = await import('/zbory/src/utils/ownJars.ts');
+  const own = await import('/src/utils/ownJars.ts');
   await own.saveOwnJar({ id: 'own1', name: 'Моя банка для «На FPV»', raised: 4200, target: 10000, jarId: '', monoId: 'demo4', addedAt: NOW - 20 * DAY, syncedAt: NOW - 3600e3, history: h([20, 800], [12, 2100], [6, 3300], [1, 4200]) });
   // the archive: a project closed this year, one last year, and an own jar closed this year
   const archive = async (name, file, endDaysAgo, goal) => {

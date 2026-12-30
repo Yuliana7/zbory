@@ -14,6 +14,7 @@ import { ThemeToggle } from './components/ThemeToggle'
 import { AppLogo } from './icons/AppLogo'
 import { GuidePage } from './pages/GuidePage'
 import { Footer } from './components/help/Footer'
+import { MovedBanner } from './components/help/MovedBanner'
 import { HelpContext, type Help } from './components/help/HelpContext'
 import { QuickStartSheet } from './components/help/QuickStartSheet'
 import { BackupSheet } from './components/help/BackupSheet'
@@ -119,6 +120,7 @@ function App() {
       </header>
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-8 sm:pt-8">
+        <MovedBanner />
         {error && (
           <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
             <p className="text-sm text-red-700">{error}</p>
