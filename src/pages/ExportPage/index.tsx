@@ -142,7 +142,6 @@ function ExportPageInner() {
   const previewNavRef = useRef<HTMLDivElement>(null);
   const previewBgRef = useRef<HTMLDivElement>(null);
   const previewSpacerRef = useRef<HTMLDivElement>(null);
-  const controlsRef = useRef<HTMLDivElement>(null);
   const bgInputRef = useRef<HTMLInputElement>(null);
   const touchStartX = useRef<number | null>(null);
 
@@ -193,7 +192,7 @@ function ExportPageInner() {
 
   const fullCardH = Math.ceil(dims.height * scale);
   useCollapsingPreview(
-    { box: previewContainerRef, spacer: previewSpacerRef, background: previewBgRef, card: previewClipRef, nav: previewNavRef, panel: controlsRef },
+    { box: previewContainerRef, spacer: previewSpacerRef, background: previewBgRef, card: previewClipRef, nav: previewNavRef },
     fullCardH,
     singleColumn,
   );
@@ -504,11 +503,11 @@ function ExportPageInner() {
           </div>
         </div>
 
-        <div ref={previewSpacerRef} className="xl:hidden -mt-8" aria-hidden="true" />
+        <div ref={previewSpacerRef} className="preview-spacer xl:hidden -mt-8" aria-hidden="true" />
 
         {/* Sidebar. On a single column it is at least a screen tall minus the collapsed preview, so
             a short list of controls can still scroll the preview all the way down. */}
-        <div ref={controlsRef} className="space-y-4" style={singleColumn ? { minHeight: `calc(100vh - ${Math.ceil(fullCardH * PREVIEW_MIN_SCALE) + 2 * PREVIEW_PAD_MIN + 32}px)` } : undefined}>
+        <div className="space-y-4" style={singleColumn ? { minHeight: `calc(100vh - ${Math.ceil(fullCardH * PREVIEW_MIN_SCALE) + 2 * PREVIEW_PAD_MIN + 32}px)` } : undefined}>
           <FormatPanel
             open={openSections.has('format')}
             onToggle={() => toggleSection('format')}

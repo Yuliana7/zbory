@@ -295,6 +295,39 @@
   }
 }
 
+/* The export preview giving way to the controls (see useCollapsingPreview). Its bottom edge follows the
+   spacer above the controls through a view timeline, on the compositor: the spacer starts leaving at the
+   collapsed preview's bottom edge, and the preview is fully collapsed once it has. Only the bottom edge of
+   the grey box moves: it slides up rather than scales, which keeps its rounded corners. */
+@keyframes preview-bg-collapse {
+  to { transform: translateY(var(--collapse-bg)); }
+}
+@keyframes preview-card-collapse {
+  to { transform: translateY(var(--collapse-card-y)) scale(var(--collapse-scale)); }
+}
+@keyframes preview-nav-collapse {
+  12%, 100% { opacity: 0; visibility: hidden; }
+}
+.preview-track {
+  timeline-scope: --preview;
+}
+.preview-track .preview-spacer {
+  view-timeline: --preview block;
+  view-timeline-inset: var(--collapse-inset) auto;
+}
+.preview-track .preview-bg,
+.preview-track .preview-card,
+.preview-track .preview-nav {
+  animation-duration: 1ms; /* required by Safari; the spacer's position sets the real pace */
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: --preview;
+  animation-range: exit 0% exit 100%;
+}
+.preview-track .preview-bg { animation-name: preview-bg-collapse; }
+.preview-track .preview-card { animation-name: preview-card-collapse; }
+.preview-track .preview-nav { animation-name: preview-nav-collapse; }
+
 body {
   margin: 0;
   min-width: 320px;
