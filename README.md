@@ -87,7 +87,7 @@ The exported PNG (1080×1920 here):
 
 On desktop: [active jars](docs/screenshots/22-desktop-projects.jpg) · [analytics](docs/screenshots/23-desktop-analytics.jpg) · [editor](docs/screenshots/21-desktop-export.jpg) · [archive](docs/screenshots/43-desktop-archive.jpg).
 
-Adding jars from the Monobank API has its own [step-by-step guide](#importing-from-monobank-step-by-step) below.
+How to do each of these, step by step, is in the [user guide](docs/USER_GUIDE.uk.md) (in Ukrainian), which the app also shows under **Посібник**.
 
 ## Features
 
@@ -127,7 +127,7 @@ Prizes live with the project (**Редагувати → Розіграші**, o
 Donor and biggest-donation raffles cover the whole fundraiser or any period, even one day. Each type has its own card.
 
 ### Monobank API import
-Skip the CSV: paste your personal API token and the app lists **all your jars, main and friendly** (Monobank marks a friendly jar by an empty `sendId`; the label can be switched). Pick several at once: main jars come in with their statement for one period, friendly jars with their amount and goal. Then **Оновити** on the analytics fetches everything new in one go. Remembering the token on the device is opt-in. See the [step-by-step guide](#importing-from-monobank-step-by-step).
+Skip the CSV: paste your personal API token and the app lists **all your jars, main and friendly** (Monobank marks a friendly jar by an empty `sendId`; the label can be switched). Pick several at once: main jars come in with their statement for one period, friendly jars with their amount and goal. Then **Оновити** on the analytics fetches everything new in one go. Remembering the token on the device is opt-in. See [how the import works](#how-the-monobank-import-works).
 
 ### Your own friendly jars
 A friendly jar you run for someone else's fundraiser never shows up in your statement. **Мої дружні банки** tracks them: from your Monobank (official, with your token — amount and goal, no donations) or by link. **Оновити** reads the token-tied jars in one official call and the rest through their links, falling back to the links when the token isn't there, and says so. A jar Monobank stops listing is marked closed. Add a link to a token-added jar to copy it, find the fundraiser it feeds and read it without the token; a token jar and a link-added jar with the same name and goal are offered to merge (your name wins). A link brings no history, so donations can be typed in by day, for an active jar or a closed one. Each jar has the main jars' controls and an analytics page of its own: the total, its growth and the fundraiser it helps, plus days and donors once donations are in.
@@ -145,7 +145,7 @@ Monobank lets helpers open their own jars that pay into yours. Those donations a
 
 **Adding them.** Paste a helper's normal `send.monobank.ua/jar/…` link, one or several at once. The app reads the name, amount, goal and status, and accepts only jars that feed this project's main jar: every helper jar names its main jar, and the project knows its own from the API's `sendId`. A jar that feeds nothing, or feeds another fundraiser, is refused, by long id too. You can also type a helper in by hand, without a link.
 
-Links are resolved by a small stateless worker (see `worker/`), because Monobank's lookup can't be called from a browser. Reading amounts uses one community-documented, unofficial public endpoint (`GET api.monobank.ua/bank/jar/{id}`, no token). If either is unavailable, a pasted long id or manual entry still works; see [finding a long id](#finding-a-helper-jars-long-id).
+Links are resolved by a small stateless worker (see `worker/`), because Monobank's lookup can't be called from a browser. Reading amounts uses one community-documented, unofficial public endpoint (`GET api.monobank.ua/bank/jar/{id}`, no token). If either is unavailable, a pasted long id or manual entry still works; the [guide](docs/USER_GUIDE.uk.md#якщо-посилання-не-спрацювало-довгий-id-банки) shows how to find it in the browser's developer tools.
 
 **Targets.** A helper with a target gets a bar towards it (`raised / target`). Going past the target is fine: the bar fills up, the real percentage (e.g. `142%`) is shown and the helper gets a green ✓. Helpers without a target keep relative bars until any helper gets one.
 
@@ -157,73 +157,24 @@ Links are resolved by a small stateless worker (see `worker/`), because Monobank
 
 **On the cards.** The leaderboard and closed-jars templates have a *Показувати на картці* checklist. It only picks the rows: totals and "reached the target" always count every jar. **Завершені банки друзів** wraps up the closed jars and is offered once a closed helper has raised something. **Завантажити CSV** exports the helper list.
 
-#### Finding a helper jar's long id
-
-Only needed if pasting the link doesn't work. Monobank doesn't show the long id anywhere in its app or on a jar's page, so it has to be read from the page's own network traffic. It takes a minute, **once per helper jar**, on a computer (the browser developer tools are awkward on a phone):
-
-1. Open the helper's public jar link in a desktop browser — the `https://send.monobank.ua/jar/…` link they share.
-2. Open the developer tools (**F12**, or **Ctrl+Shift+I** / **⌥⌘I** on a Mac; in Safari first enable *Develop* in *Settings → Advanced*) and go to the **Network** tab.
-3. **Reload the page** while the Network tab is open, and type `handler` into the filter box.
-4. Click the **`handler`** request (a `POST` to `send.monobank.ua/api/handler`; if there are two, either works) and open its **Response** (or **Preview**) tab.
-5. Find **`extJarId`** in the JSON — a long string of letters and digits, about 32 characters, like `3xpbdqzsr7At11TZ9UPtsXneijoi61K2` — and copy only that value.
-6. Paste it into the helper's row (link icon → *Прив'язати банку*) or into **Додати за посиланням**. The id is also accepted inside the full link `https://api.monobank.ua/bank/jar/<id>`.
-
-The same response also names the jar's owner (`ownerName`) and shows the jar it belongs to (`mainJar`), which is a handy way to check you picked the right jar. The id is the helper jar's public identifier, not a secret credential, but there is no reason to post it either. If the request isn't there, the page may have changed: manual entry keeps working.
-
 ### Everything else
+- **Help inside the app:** a «Вперше тут?» quick start on the first screen (four steps, dismissible), the full user guide by chapters with its screenshots, and backup and restore, all one tap away in the footer.
 - Installable **PWA**, works offline after the first visit, with an update prompt. The installed app paints the status-bar area in the app's indigo on both iOS and Android.
 - **Private by design:** no accounts, no analytics, and no backend apart from one stateless lookup (below) that stores nothing and never sees your statement or token. Your statement is parsed in the browser and stays there (localStorage for the last session, IndexedDB for saved fundraisers). The only outside calls are API import, renewing jars (by hand, or on opening the page if that's turned on), and resolving a pasted jar link through `worker/`.
 - Self-hosted Inter font (Cyrillic included), so exported PNGs look the same on every device.
 
 ## How to use it
 
-1. **Get your data.** Use *Усі мої банки з Monobank* with a personal token — no file needed — or export the jar's statement as **CSV** (or **Excel, .xls / .xlsx**) in the monobank app (Monobank support can also send a statement file; the app understands both layouts).
-2. **Add a jar** with **Додати банку**: [all your jars via the Monobank API](#importing-from-monobank-step-by-step), a CSV, *Створити вручну*, or a friendly jar by link. It is saved automatically and the analytics opens; the goal and friendly jars can be set from **Редагувати** or the analytics.
-3. **Read the analytics,** then go on to the gallery.
-4. **Pick one or more templates.** Select several to make a series with a shared look.
-5. **Edit and export.** Change the format, add your photo (*Фон та стиль → Редагувати позицію*), resize or remove elements, edit text, save a theme, then **Завантажити PNG** (or the ZIP for a series).
-6. **Come back any time:** every fundraiser is saved as it changes — it's in **Активні**, tap **Аналітика →**.
-7. **Close it when it's done:** **Редагувати → Закрити збір і в архів**. It moves to **Архів**, by year, with its summary, downloads and cards.
+Add a jar (all your jars at once with a Monobank token, a statement file, by hand, or by link), read the analytics, pick templates, and download the pictures. Everything is saved on the device as you go; a finished fundraiser moves to **Архів**. The [user guide](docs/USER_GUIDE.uk.md) walks through every screen, and the app shows the same guide under **Посібник**.
 
-## Importing from Monobank (step by step)
+## How the Monobank import works
 
-No CSV needed: the app can read your jars straight from Monobank with a personal API token — main jars with their donations, friendly jars with their amount and goal. It takes about a minute the first time.
+The app reads your jars straight from Monobank's official personal API: main jars with their donations, friendly jars with their amount and goal (the API has no statement for those).
 
-<p align="center">
-  <img src="docs/screenshots/16-monobank-token.jpg" alt="Instructions and token field" width="230">
-  &nbsp;
-  <img src="docs/screenshots/17-monobank-jars.jpg" alt="All your jars, labelled main or friendly" width="230">
-  &nbsp;
-  <img src="docs/screenshots/18-monobank-range.jpg" alt="A link for each friendly jar, the period for main jars" width="230">
-</p>
-
-### 1. Get a token
-1. Open **[api.monobank.ua](https://api.monobank.ua/)** and sign in through the monobank app.
-2. Copy the personal token the site shows you. (The same instructions are on the import screen.)
-
-### 2. Import
-1. Tap **Додати банку → Усі мої банки з Monobank**.
-2. Paste the token and tap **Показати мої банки**.
-3. Every jar is listed as **Основна** or **Дружня** (tap the label to switch it). Jars already in the app say so. Only **hryvnia** jars can be added; others are listed but greyed out. Pick one or several and tap **Далі**.
-4. For a friendly jar, paste its link if you have it (Monobank doesn't give one), and choose to merge it with a jar you already track by link when the app finds one with the same name and goal. For main jars, choose the dates — by default the **last 30 days**.
-5. Tap **Додати**. Friendly jars appear at once; main jars' statements come one after another. One main jar on its own opens its analytics; rows can be corrected later from **Редагувати → Редагувати рядки**.
-
-### 3. Update it later
-Tap **Оновити** on the total in the analytics, **Редагувати → Оновити з Monobank**, or **Оновити все з Monobank** above the list for every linked jar. The app fetches from the day of your newest saved donation until now, merges it, skips anything already there and saves. It asks for the token unless you chose to remember it.
-
-<p align="center">
-  <img src="docs/screenshots/05-edit-menu.jpg" alt="The Редагувати menu on a saved project" width="230">
-</p>
-
-### Good to know
-- **Your token stays on your device.** It is never logged and is sent only to `api.monobank.ua`. By default it lives in memory only; tick **Запам'ятати токен на цьому пристрої** to keep it in this browser's storage for one-tap renews (**Видалити токен** removes it). Only the donations it returned, and the jar's id and name, are saved.
-- **Times are shown in your own time zone.** Every donation is stored with its exact moment (Unix time): the API gives it directly, and Monobank's CSV exports — which are always in Kyiv time, with no zone written in them — are read as Kyiv time. That is why rows from the API and from a CSV of the same jar line up and are never counted twice, wherever your device is. (CSV files the app writes stay in Kyiv time, so they re-upload cleanly.) The date range you pick means days on your own clock.
-- **Long periods take a few minutes.** Monobank allows one request per minute per endpoint and 31 days per statement request, so a long range is fetched in parts with a visible countdown, and you can stop at any time. A short range is instant.
-- **"Monobank did not accept the token"** — copy it again, completely, with no extra characters.
-- **"Monobank asks to wait"** — you hit its rate limit; the app waits a minute and retries by itself.
-- **Nothing found for the period** — pick wider dates.
-- **Friendly jars.** Donations that came through helpers are included like any other donation, but the statement doesn't say who brought them, so [helper jars are tracked separately](#friendly-jars-дружні-збори).
-- No token handy? The CSV export and manual entry work exactly as before.
+- **The token stays on your device.** It is never logged and is sent only to `api.monobank.ua`. By default it lives in memory only; remembering it in this browser is opt-in, and it can be removed at any time. It is never written to backups. Only the donations it returned, and the jar's id and name, are saved.
+- **Times.** Every donation is stored with its exact moment (Unix time): the API gives it directly, and Monobank's CSV exports — always in Kyiv time, with no zone written in them — are read as Kyiv time. That is why rows from the API and from a CSV of the same jar line up and are never counted twice, wherever your device is. CSV files the app writes stay in Kyiv time, so they re-upload cleanly. Dates you pick mean days on your own clock.
+- **Rate limits.** Monobank allows one request per minute per endpoint and 31 days per statement request, so a long range is fetched in parts with a visible countdown and can be stopped at any time. Renews fetch only from the newest saved donation onwards and skip what is already there.
+- **Friendly jars.** Donations that came through helpers are in the statement like any other, but it doesn't say who brought them, so [helper jars are tracked separately](#friendly-jars-дружні-збори).
 
 ## Tech stack
 
