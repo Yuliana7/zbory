@@ -2,6 +2,7 @@ import Papa from 'papaparse';
 import type { RawDonation, Donation, Withdrawal } from '../types';
 import { kyivWallClockToUnix, rowTimestamp } from './timestamps';
 import { isOwnName } from './ownName';
+import { fromTextCell } from './csvCell';
 
 export interface NormalizeResult {
   donations: Donation[];
@@ -56,11 +57,11 @@ export function rowsToRawDonations(rows: Record<string, string>[]): RawDonation[
       // The statement has clock text only; it is Kyiv time. Store the instant so rows
       // can later be matched with API rows and shown in the user's own time.
       ts: kyivWallClockToUnix(date) ?? undefined,
-      category: row['Категорія операції'] || row['Категорія'] || '',
+      category: fromTextCell(row['Категорія операції'] || row['Категорія'] || ''),
       amount: row['Сума'] || '0',
       currency: row['Валюта'] || 'UAH',
       additionalInfo: row['Додаткова інформація'] || row['Опис'] || '',
-      comment: row['Коментар до платежу'] || row['Коментар'] || '',
+      comment: fromTextCell(row['Коментар до платежу'] || row['Коментар'] || ''),
       balance: row['Залишок'] || '0',
       balanceCurrency: row['Валюта залишку'] || 'UAH',
     };
