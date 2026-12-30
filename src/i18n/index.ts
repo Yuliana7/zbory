@@ -12,11 +12,12 @@ import manualUk from './locales/uk/manual.json';
 import campaignsUk from './locales/uk/campaigns.json';
 import archiveUk from './locales/uk/archive.json';
 import itemsUk from './locales/uk/items.json';
+import helpUk from './locales/uk/help.json';
 
 i18n.use(initReactI18next).init({
   lng: 'uk',
   fallbackLng: 'uk',
-  ns: ['common', 'upload', 'insights', 'gallery', 'export', 'cards', 'templates', 'manual', 'campaigns', 'archive', 'items'],
+  ns: ['common', 'upload', 'insights', 'gallery', 'export', 'cards', 'templates', 'manual', 'campaigns', 'archive', 'items', 'help'],
   defaultNS: 'common',
   resources: {
     uk: {
@@ -31,6 +32,7 @@ i18n.use(initReactI18next).init({
       campaigns: campaignsUk,
       archive: archiveUk,
       items: itemsUk,
+      help: helpUk,
     },
   },
   interpolation: {

@@ -188,11 +188,13 @@ await toY(page, '🎁'); await shot(page, '31-gallery-raffles');
 await page.getByRole('button', { name: /Розіграші/ }).first().click(); await page.waitForTimeout(300);
 
 // step 4
-const tile = async (name) => { const g = name.group; await page.getByRole('button', { name: g }).first().click(); await page.waitForTimeout(400); await page.locator('main button', { hasText: name.title }).first().click(); await page.waitForTimeout(1100); await top(page); await page.waitForTimeout(350); };
+// opens the group only when it is collapsed: the gallery starts with «Прогрес» open
+const openGroup = async (g) => { const b = page.getByRole('button', { name: g }).first(); if ((await b.getAttribute('aria-expanded')) !== 'true') { await b.click(); await page.waitForTimeout(400); } };
+const tile = async (name) => { await openGroup(name.group); await page.locator('main button', { hasText: name.title }).first().click(); await page.waitForTimeout(1100); await top(page); await page.waitForTimeout(350); };
 const back = async () => { await page.getByRole('button', { name: 'До галереї' }).click(); await page.waitForTimeout(500); };
 await tile({ group: /Прогрес/, title: 'Картка прогресу' });
 await shot(page, '11-export');
-await back(); await page.getByRole('button', { name: /Прогрес/ }).first().click(); await page.waitForTimeout(250);
+await back();
 await tile({ group: /Активність/, title: 'Який донат типовий' });
 await shot(page, '33-card-donation-stats');
 await back(); await page.getByRole('button', { name: /Активність/ }).first().click(); await page.waitForTimeout(250);

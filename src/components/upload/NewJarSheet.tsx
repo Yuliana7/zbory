@@ -68,7 +68,10 @@ export function NewJarSheet({ source, onConfirm, onCancel }: { source: NewJarSou
       {known ? (
         <p className="rounded-xl bg-indigo-50 px-3.5 py-3 text-sm text-indigo-900">{source.feeds ? t('newJar.feeds', { main: source.feeds }) : t('newJar.feedsUnknown')}</p>
       ) : (
-        <JarKindPicker value={kind} onChange={setKind} disabled={busy} />
+        <div>
+          <JarKindPicker value={kind} onChange={setKind} disabled={busy} />
+          {kind === null && <p className="mt-2 text-sm text-gray-500">{t('jarKind.pickFirst')}</p>}
+        </div>
       )}
 
       {link ? (

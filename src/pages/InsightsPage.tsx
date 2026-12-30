@@ -144,8 +144,12 @@ export function InsightsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex justify-between">
-        <h2 className="text-2xl font-bold text-gray-900">{year ? tA('yearInsights.title', { year: year.year }) : t('title')}</h2>
+      <div className="mb-6 flex justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-2xl font-bold text-gray-900">{year ? tA('yearInsights.title', { year: year.year }) : t('title')}</h2>
+          {/* which jar this is: the title alone says nothing about it */}
+          {!year && app.activeCampaignName && <p className="mt-0.5 truncate text-sm font-medium text-gray-500">{app.activeCampaignName}</p>}
+        </div>
         <div className="flex items-center gap-2">
           <button
             onClick={year ? () => dispatch({ type: 'ARCHIVE_VIEW', payload: null }) : handleReset}

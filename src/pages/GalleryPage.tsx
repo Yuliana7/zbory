@@ -147,6 +147,7 @@ export function GalleryPage() {
             <div key={group.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
               <button
                 onClick={() => toggleGroup(group.id)}
+                aria-expanded={isOpen}
                 className="w-full flex items-center justify-between px-5 py-4 hover:bg-gray-50 transition-colors"
               >
                 <div className="flex items-center gap-2.5">

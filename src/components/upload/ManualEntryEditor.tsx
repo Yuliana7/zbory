@@ -10,7 +10,8 @@ import { ScrollX } from '../ScrollX';
 const ROWS_PER_PAGE = 10;
 
 type Column = 'date' | 'time' | 'name' | 'amount' | 'balance' | 'comment';
-const ALL_COLUMNS: Column[] = ['date', 'time', 'name', 'amount', 'balance', 'comment'];
+// the required ones first: on a phone only the first two or three columns are in sight
+const ALL_COLUMNS: Column[] = ['date', 'amount', 'name', 'comment', 'time', 'balance'];
 // the day and the amount fit a phone's width side by side
 const DAY_COLUMNS: Column[] = ['date', 'amount', 'name', 'comment'];
 

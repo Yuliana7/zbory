@@ -108,7 +108,8 @@ const INITIAL_APP_STATE: AppState = {
   commentInsights: null,
   selectedTemplates: null,
   gallerySelection: [],
-  galleryOpenGroups: [],
+  // the first group starts open, so a first visit shows cards, not just three bars
+  galleryOpenGroups: ['progress'],
   stackCards: null,
   stackStyle: null,
   originalFileName: null,

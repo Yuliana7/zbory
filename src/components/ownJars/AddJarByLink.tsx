@@ -9,7 +9,7 @@ import { addOwnJar, attachJarLink, likelySameAsTied, listOwnJars, saveOwnJar, se
 import type { JarKind } from '../../utils/jarKind';
 import { isArchived } from '../../utils/archive';
 import { fmtUah } from '../../utils/friendJars';
-import { PlusIcon, SpinnerIcon } from '../../icons';
+import { LinkIcon, PlusIcon, SpinnerIcon } from '../../icons';
 
 /** «Банка за посиланням»: a jar read from its public link — the user's own one, or one they follow. Main or
  * friendly is asked, unless Monobank says the jar feeds another one. The link brings no history, so the
@@ -125,6 +125,8 @@ export function AddJarByLink({ onAdded }: { onAdded: () => void }) {
         }}
         className="flex gap-2"
       >
+        <label className="relative min-w-0 flex-1">
+        <LinkIcon className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
         <input
           value={input}
           onChange={(e) => {
@@ -137,12 +139,13 @@ export function AddJarByLink({ onAdded }: { onAdded: () => void }) {
           autoCorrect="off"
           spellCheck={false}
           aria-label={t('ownJars.placeholder')}
-          className="min-w-0 flex-1 px-3 py-2.5 rounded-xl border border-gray-200 bg-white text-base text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent placeholder:text-gray-400"
+          className="w-full pl-10 pr-3 py-3 rounded-xl border border-gray-200 bg-white text-base text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent placeholder:text-gray-400"
         />
+        </label>
         <button
           type="submit"
           disabled={busy || !input.trim()}
-          className="shrink-0 flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:hover:bg-indigo-600 text-white text-sm font-semibold transition-colors"
+          className="shrink-0 flex items-center gap-1.5 px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:hover:bg-indigo-600 text-white text-sm font-semibold transition-colors"
         >
           {busy ? <SpinnerIcon className="w-4 h-4 animate-spin" /> : <PlusIcon className="w-4 h-4" />}
           {t('ownJars.add')}
