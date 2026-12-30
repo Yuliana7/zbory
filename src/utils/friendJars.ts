@@ -1,5 +1,6 @@
 import type { FriendJar, FriendSnapshot } from '../types';
 import { generateId } from './id';
+import { asTextCell } from './csvCell';
 import type { PublicJar } from './monobankJar';
 
 export interface FriendStats {
@@ -320,7 +321,7 @@ export function duplicateNameIds(rows: FriendDraftRow[]): Set<string> {
   return new Set([...byName.values()].filter((ids) => ids.length > 1).flat());
 }
 
-const csvField = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+const csvField = (v: string | number) => `"${asTextCell(String(v)).replace(/"/g, '""')}"`;
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const localStamp = (ms: number) => {
   const d = new Date(ms);

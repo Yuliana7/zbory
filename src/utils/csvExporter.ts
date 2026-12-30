@@ -1,6 +1,7 @@
 import type { ManualRow, RawDonation } from '../types';
 import { generateId } from './id';
 import { saveBlob } from './download';
+import { asTextCell } from './csvCell';
 import { rowTimestamp, unixToKyivWallClock } from './timestamps';
 
 const CSV_HEADERS =
@@ -83,11 +84,11 @@ export function manualRowsToCSVString(rows: ManualRow[]): string {
     const donorInfo = row.name ? `Від: ${row.name}` : '';
     return [
       dateTime,
-      row.category || 'За посиланням',
+      quoteField(asTextCell(row.category || 'За посиланням')),
       amount,
       'UAH',
       quoteField(donorInfo),
-      quoteField(row.comment || ''),
+      quoteField(asTextCell(row.comment || '')),
       row.balance,
       'UAH',
     ].join(',');

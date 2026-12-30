@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -32,12 +33,42 @@ function reminderFiles(): Plugin {
   }
 }
 
+// What the page may load and run, for the built site only (the dev server runs inline scripts of its
+// own). The app talks to Monobank and the jar lookup Worker and nothing else, and its fonts and images are
+// its own or the user's (data: and blob:). So even if a donor's comment or a doctored backup ever made it
+// into the page as markup or a style, it could not run a script or send anything anywhere. GitHub Pages
+// can't send headers, so it goes in a meta tag; inline style attributes stay allowed, the cards use them.
+function contentSecurityPolicy(): Plugin {
+  return {
+    name: 'content-security-policy',
+    apply: 'build',
+    transformIndexHtml(html) {
+      const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`)
+      const policy = [
+        "default-src 'self'",
+        `script-src 'self' ${inline.join(' ')}`,
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self' data:",
+        "connect-src 'self' data: blob: https://api.monobank.ua https://zbory-jar-lookup.zbory.workers.dev",
+        "worker-src 'self'",
+        "manifest-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'none'",
+      ].join('; ')
+      return html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`)
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   base: BASE,
   plugins: [
     react(),
     reminderFiles(),
+    contentSecurityPolicy(),
     VitePWA({
       registerType: 'prompt',
       devOptions: {
