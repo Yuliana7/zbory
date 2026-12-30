@@ -6,10 +6,12 @@ import {
   deleteCampaign,
   computeCampaignSummary,
   buildBackup,
+  buildProjectBackup,
   parseBackup,
   restoreBackup,
 } from '../../src/utils/campaignStore';
 import { DEFAULT_SHARED_STYLE } from '../../src/utils/exportStack';
+import { getOwnNames, isOwnName, setOwnNames } from '../../src/utils/ownName';
 import type { RawDonation } from '../../src/types';
 
 const assertEq = (label: string, actual: unknown, expected: unknown) => {
@@ -153,4 +155,21 @@ const raw: RawDonation[] = [
   entry.meta.updatedAt = Date.now() + 1000;
   restored = await restoreBackup(newer);
   assertEq('restore: a newer backup replaces', `${restored.updated} ${(await getCampaignMeta(kept.id))?.name}`, '1 З друзями');
+
+  // «Моє ім'я у виписках» travels in the full backup only, and a restore adds to the names here
+  assertEq('names: none set, none in the backup', (await buildBackup()).ownNames, undefined);
+  setOwnNames(['Олена Ковальчук', 'Олена К.']);
+  const named = JSON.stringify(await buildBackup());
+  assertEq('names: in the backup', parseBackup(named)?.ownNames?.join('|'), 'Олена Ковальчук|Олена К.');
+  assertEq('names: not in one project\'s copy', (await buildProjectBackup(kept.id))?.ownNames, undefined);
+  assertEq('names: not a list of text', parseBackup(JSON.stringify({ ...JSON.parse(named), ownNames: [1] })), null);
+  setOwnNames([]);
+  restored = await restoreBackup(parseBackup(named)!);
+  assertEq('names: restored on a cleared device', `${restored.ownNames} ${isOwnName('ковальчук олена')}`, 'true true');
+  setOwnNames(['Kovalchuk Olena']);
+  restored = await restoreBackup(parseBackup(named)!);
+  assertEq('names: joined, nothing dropped', getOwnNames().join('|'), 'Kovalchuk Olena|Олена Ковальчук|Олена К.');
+  restored = await restoreBackup(parseBackup(named)!);
+  assertEq('names: again adds nothing', `${restored.ownNames} ${getOwnNames().length}`, 'false 3');
+  setOwnNames([]);
 })();

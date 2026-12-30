@@ -1,5 +1,6 @@
 import type { CollectItem, FriendJar, MonobankJarRef, OwnJar, Raffle, RawDonation, SharedStyle } from '../types';
 import { isOwnJar, listOwnJars, restoreOwnJars } from './ownJars';
+import { addOwnNames, getOwnNames } from './ownName';
 import { normalizeDonations } from './csvParser';
 import { generateId } from './id';
 import { cleanShare } from './dataAggregator';
@@ -255,6 +256,8 @@ export interface ProjectBackup {
   projects: Array<{ meta: CampaignMeta; data: CampaignData }>;
   /** «Мої дружні банки»; missing in backups made before they existed */
   ownJars?: OwnJar[];
+  /** «Моє ім'я у виписках»: only in the full backup, never in one project's copy (that may go to someone else) */
+  ownNames?: string[];
 }
 
 export async function buildBackup(now: number = Date.now()): Promise<ProjectBackup> {
@@ -266,7 +269,15 @@ export async function buildBackup(now: number = Date.now()): Promise<ProjectBack
     if (data) projects.push({ meta, data });
   }
   const ownJars = await listOwnJars();
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: now, projects, ...(ownJars.length ? { ownJars } : null) };
+  const ownNames = getOwnNames();
+  return {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    exportedAt: now,
+    projects,
+    ...(ownJars.length ? { ownJars } : null),
+    ...(ownNames.length ? { ownNames } : null),
+  };
 }
 
 /** One project as a backup file of its own: the archive's «Повна копія збору». «Відновити з копії»
@@ -297,6 +308,7 @@ export function parseBackup(text: string): ProjectBackup | null {
     (p) => typeof p?.meta?.id === 'string' && typeof p.meta.name === 'string' && typeof p.meta.updatedAt === 'number' && Array.isArray(p.data?.rawData) && p.data.rawData.every(isRow),
   );
   if (!valid || (body.ownJars !== undefined && !(Array.isArray(body.ownJars) && body.ownJars.every(isOwnJar)))) return null;
+  if (body.ownNames !== undefined && !(Array.isArray(body.ownNames) && body.ownNames.every((n) => typeof n === 'string'))) return null;
   return body as ProjectBackup;
 }
 
@@ -307,13 +319,15 @@ export interface RestoreResult {
   kept: number;
   /** friendly jars brought in (added or updated) */
   ownJars: number;
+  /** the backup brought a spelling of the user's own name this device didn't have */
+  ownNames: boolean;
 }
 
 /** Brings a backup in without losing anything newer: a project the device doesn't have is added, and one
  * it has is replaced only if the backup's copy was saved later. */
 export async function restoreBackup(backup: ProjectBackup): Promise<RestoreResult> {
   const kv = getBackend();
-  const result: RestoreResult = { added: 0, updated: 0, kept: 0, ownJars: 0 };
+  const result: RestoreResult = { added: 0, updated: 0, kept: 0, ownJars: 0, ownNames: false };
   for (const { meta, data } of backup.projects) {
     const existing = (await kv.get(META_STORE, meta.id)) as CampaignMeta | undefined;
     if (existing && existing.updatedAt >= meta.updatedAt) {
@@ -329,5 +343,7 @@ export async function restoreBackup(backup: ProjectBackup): Promise<RestoreResul
     const jars = await restoreOwnJars(backup.ownJars);
     result.ownJars = jars.added + jars.updated;
   }
+  // after the projects: a new name re-reads who is a donor in what was just restored
+  if (backup.ownNames?.length) result.ownNames = addOwnNames(backup.ownNames);
   return result;
 }
