@@ -80,8 +80,7 @@ export function ArchiveList() {
             {t('import.fromEmpty')}
           </button>
         </div>
-        {naming && <OwnNameSheet onClose={() => setNaming(false)} />}
-      {importSheet}
+        {importSheet}
         {/* a new device: bring everything back from a copy */}
         <BackupControls hasProjects={false} onRestored={load} onJarsRestored={load} />
       </div>
@@ -331,6 +330,7 @@ export function ArchiveList() {
           onClose={() => setMenu(false)}
         />
       )}
+      {naming && <OwnNameSheet onClose={() => setNaming(false)} />}
       {importSheet}
       {askingGoals && shownYear !== null && (
         <YearGoalsSheet year={shownYear} items={askingGoals} onDone={(a) => void goalsAnswered(a)} onCancel={() => setAskingGoals(null)} />

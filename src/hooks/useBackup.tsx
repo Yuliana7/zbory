@@ -57,7 +57,8 @@ export function useBackup({ onRestored, onJarsRestored }: { onRestored: (campaig
     const result = await restoreBackup(backup);
     onRestored(await listCampaigns());
     const jars = result.ownJars > 0 ? ` · ${t('backup.restoredJars', { n: result.ownJars })}` : '';
-    setMessage({ text: t('backup.restored', { ...result }) + jars, bad: false });
+    const names = result.ownNames ? ` · ${t('backup.restoredName')}` : '';
+    setMessage({ text: t('backup.restored', { ...result }) + jars + names, bad: false });
     onJarsRestored?.();
   };
 

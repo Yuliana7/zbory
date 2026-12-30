@@ -3,7 +3,7 @@
  * something other than their Monobank card. Such a donation is the owner's own, like «З чорної картки»: it is
  * in the amount, but the owner is never a donor (see SELF_DONATION in csvParser).
  *
- * Kept on this device with the other preferences. `null` = never set, so Monobank's client-info may fill it
+ * Kept on this device with the other preferences, and in the full backup (campaignStore). `null` = never set, so Monobank's client-info may fill it
  * in; an empty list = the user cleared it, and it stays cleared.
  */
 
@@ -66,6 +66,15 @@ export function setOwnNames(next: string[]): void {
   } catch {
     // private mode: it holds for this session
   }
+}
+
+/** Names from a backup join the ones here (a restore never drops a spelling); true if any was new. */
+export function addOwnNames(more: string[]): boolean {
+  const have = new Set(getOwnNames().map(ownNameKey));
+  const fresh = more.filter((n) => typeof n === 'string' && n.trim() && !have.has(ownNameKey(n)));
+  if (fresh.length === 0) return false;
+  setOwnNames([...getOwnNames(), ...fresh]);
+  return true;
 }
 
 /** The name Monobank gives for the token's owner: taken only while the user hasn't set one themselves. */
