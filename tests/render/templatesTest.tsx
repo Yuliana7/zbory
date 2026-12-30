@@ -177,7 +177,7 @@ check('No lone ₴ artifacts', allCards.every((h) => !/>\s*₴\s*</.test(h.repla
 
 // ── A year's «Як надходили гроші» and «Темп зборів» ──
 {
-  const text = (html: string) => strip(html).replace(/ /g, ' ').replace(/\s+/g, ' ');
+  const text = (html: string) => strip(html).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
   check('Modes: a year gets «Як надходили гроші» and «Темп зборів», not «Активність за днями»', offeredFor('year-months', 'year') && offeredFor('year-pace', 'year') && !offeredFor('daily-activity', 'year') && YEAR_TEMPLATES.includes('year-months') && YEAR_TEMPLATES.includes('year-pace'));
   check('Modes: they are a year’s alone; active and closed jars keep «Активність за днями»', !offeredFor('year-months', 'project') && !offeredFor('year-pace', 'archive') && !offeredFor('year-months', 'ownJar') && offeredFor('daily-activity', 'project') && offeredFor('daily-activity', 'archive'));
 

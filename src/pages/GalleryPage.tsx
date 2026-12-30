@@ -79,13 +79,14 @@ export function GalleryPage() {
     [app.donations],
   );
 
+  const yearCards = useYearCards();
+
   if (!app.aggregates) return null;
 
   const hasEmojis = (app.commentInsights?.topEmojis.length ?? 0) > 0;
   const hasFriends = (app.friends ?? []).some((f) => f.raised > 0);
   const hasClosedFriends = (app.friends ?? []).some((f) => f.closed && f.raised > 0);
   const isMulti = (app.campaignDatasets?.length ?? 0) >= 2;
-  const yearCards = useYearCards();
   const visibleIds = (ids: TemplateType[]) =>
     ids.filter((id) => {
       if (!offeredFor(id, mode)) return false;
