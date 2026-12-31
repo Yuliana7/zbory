@@ -9,8 +9,19 @@ const SHORT_ID = /^[A-Za-z0-9]{6,20}$/;
 const LONG_ID = /^[A-Za-z0-9_-]{12,64}$/;
 
 interface Env {
-  /** comma separated, e.g. "https://yuliana7.github.io,http://localhost:5173" */
+  /** comma separated, e.g. "https://zbory-app.pages.dev,https://*.zbory-app.pages.dev,http://localhost:5173";
+   * `*.` stands for exactly one subdomain label (a Pages preview: `<hash>.` or `<branch>.`) */
   ALLOWED_ORIGINS: string;
+}
+
+export function allowedOrigin(origin: string, list: string): boolean {
+  return list.split(',').some((entry) => {
+    const wild = /^(https?:\/\/)\*\.(.+)$/.exec(entry.trim());
+    if (!wild) return entry.trim() === origin;
+    const [, scheme, host] = wild;
+    if (!origin.startsWith(scheme) || !origin.endsWith(`.${host}`)) return false;
+    return /^[a-z0-9-]+$/.test(origin.slice(scheme.length, origin.length - host.length - 1));
+  });
 }
 
 function json(body: unknown, status: number, origin: string): Response {
@@ -28,7 +39,7 @@ function json(body: unknown, status: number, origin: string): Response {
 export async function handle(request: Request, env: Env, doFetch: typeof fetch = fetch): Promise<Response> {
   const origin = request.headers.get('Origin') ?? '';
   // Stops other sites' browsers from using this; anything outside a browser can fake the header.
-  if (!env.ALLOWED_ORIGINS.split(',').includes(origin)) return new Response('Forbidden', { status: 403 });
+  if (!allowedOrigin(origin, env.ALLOWED_ORIGINS)) return new Response('Forbidden', { status: 403 });
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET', Vary: 'Origin' } });
   }

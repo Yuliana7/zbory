@@ -22,4 +22,6 @@ export function markQuickStartSeen(): void {
 /** Where the guide's screenshots are served (see guideScreenshots() in vite.config.ts). */
 export const guideImage = (file: string) => `${import.meta.env.BASE_URL}guide/${file}`;
 
-export const FEEDBACK_URL = 'https://github.com/Yuliana7/zbory/issues';
+/** The feedback form (Tally). The footer adds ?version= for its hidden field. */
+export const FEEDBACK_URL = 'https://tally.so/r/X5EgL4';
+export const RELEASES_URL = 'https://github.com/Yuliana7/zbory/releases';

@@ -5,7 +5,7 @@ import { chapterOf, parseGuide, type Block, type Chapter, type Inline } from '..
 import { guideImage } from '../utils/quickStart';
 import type { IconProps } from '../icons';
 import {
-  ArchiveIcon, ArrowLeftIcon, ArrowRightIcon, ChartIcon, ChatIcon, CheckCircleIcon, ChevronRightIcon, ClipboardCheckIcon, EditIcon,
+  ArchiveIcon, ArrowLeftIcon, ArrowRightIcon, ChartIcon, ChatIcon, CheckCircleIcon, ChevronRightIcon, EditIcon,
   FolderIcon, GiftIcon, ImageIcon, LinkIcon, PlusIcon, QuestionIcon, SaveIcon, SparklesIcon, UsersIcon,
 } from '../icons';
 import { useHelp } from '../components/help/HelpContext';
@@ -26,7 +26,6 @@ const ICONS: Record<string, ComponentType<IconProps>> = {
   10: GiftIcon,
   11: ArchiveIcon,
   12: QuestionIcon,
-  'що-ми-просимо-перевірити-під-час-бета-тесту': ClipboardCheckIcon,
   'як-надіслати-відгук': ChatIcon,
 };
 const keyOf = (c: Chapter) => String(c.num ?? c.id);

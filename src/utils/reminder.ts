@@ -28,7 +28,7 @@ function fold(line: string): string {
 }
 
 /** The address the built reminder files point back to. */
-export const APP_URL = 'https://yuliana7.github.io/zbory/';
+export const APP_URL = 'https://zbory-app.pages.dev/';
 
 /** Every time a reminder can be set for: the site is static, so each one is a file built ahead of time. */
 export function reminderTimes(): string[] {
