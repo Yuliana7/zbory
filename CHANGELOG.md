@@ -2,7 +2,7 @@
 
 What changed in each release of Zbory. Versions follow [semantic versioning](https://semver.org/): a major version for changes that need people to act (like a move to a new address), a minor one for new features, a patch for fixes. Each version is tagged `vX.Y.Z`, with the same notes on the [releases page](https://github.com/Yuliana7/zbory/releases).
 
-## [1.0.0] — 2026-12-30
+## [1.0.0] — 2026-12-31
 
 The first official release, after a beta from April to December 2026 (pull requests #1–#67).
 
