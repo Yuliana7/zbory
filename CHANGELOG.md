@@ -13,6 +13,7 @@ The first official release, after a beta from April to December 2026 (pull reque
 - The site now sends its Content-Security-Policy and hardening headers (no framing by other sites, no MIME sniffing, no referrer) as real HTTP headers.
 - Optional Cloudflare Web Analytics: page visits only, no cookies, nothing about jars, amounts or donors.
 - The footer shows the version, linked to its release notes.
+- Feedback now goes to a short form (Tally) instead of GitHub issues: no account needed, a screenshot is required for bug reports, and the app version is filled in automatically.
 - Every pull request gets a preview address of its own and is checked automatically (lint, tests, time-zone tests, build); every deploy runs the checks first.
 
 ### What Zbory does in 1.0
